@@ -1,0 +1,27 @@
+{
+    "name": "middag-io/moodle-local_middagboilerplate",
+    "description": "OSS boilerplate Moodle plugin demonstrating middag-io typed schema tooling (typed #[Table] descriptor classes rendered to install.xml).",
+    "type": "moodle-local-plugin",
+    "license": "GPL-3.0-or-later",
+    "authors": [
+        {
+            "name": "Michael Meneses",
+            "email": "michael@middag.com.br"
+        }
+    ],
+    "require": {
+        "php": ">=8.2",
+        "middag-io/framework": "^1.0"
+    },
+    "require-dev": {
+        "middag-io/dev-tools": "^1.0"
+    },
+    "scripts": {
+        "build:schema": "middag-dev-tools build:schema --format=xmldb --source-dir=classes/schema --output=db/install.xml --xmldb-path=local/middagboilerplate/db --xmldb-version=2026070700 --xmldb-comment=\"XMLDB file for Moodle local/middagboilerplate\"",
+        "check:schema": "middag-dev-tools build:schema --format=xmldb --source-dir=classes/schema --output=/tmp/local_middagboilerplate-install-check.xml --xmldb-path=local/middagboilerplate/db --xmldb-version=2026070700 --xmldb-comment=\"XMLDB file for Moodle local/middagboilerplate\" && diff db/install.xml /tmp/local_middagboilerplate-install-check.xml"
+    },
+    "scripts-descriptions": {
+        "build:schema": "Generate db/install.xml (XMLDB) from the typed #[Table] classes in classes/schema.",
+        "check:schema": "Fail if db/install.xml drifts from the typed schema classes."
+    }
+}
