@@ -93,7 +93,7 @@ The workflow runs on pull requests and on pushes to `main`.
 ### Gate a release candidate
 
 The committed floors resolve stable releases only: `composer.json` for the PHP
-packages (`middag-io/ui` is `^1.13` until ui 1.14.0 is tagged, then `^1.14`)
+packages (`middag-io/ui ^1.14`, `middag-io/framework ^1.24`, `middag-io/moodle ^1.23`)
 and `ui/package.json` for `@middag-io/react`. To gate a candidate, run the
 workflow by hand with the candidate versions as inputs:
 
