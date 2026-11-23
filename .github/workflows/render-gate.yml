@@ -4,23 +4,56 @@ name: Render gate
 # (middag-io/moodle + framework + ui, @middag-io/react from npm), checked by
 # Playwright: the shared props and the PageContract the server emits validate
 # against the ui JSON schemas, and React renders the contract without
-# "Invalid page contract.". It is a gate for middag-io/ui release candidates.
+# "Invalid page contract.". It is a gate for middag-io/ui release candidates:
+# run it by hand (workflow_dispatch) with the candidate versions as inputs;
+# .github/scripts/apply-overrides.sh swaps them in before anything installs.
 #
 # Every dependency is public (Packagist and npm): no secrets, no private
 # Composer auth. The database password and the Moodle admin password below are
 # throwaway values that exist only inside the job.
 
 on:
+  # Branches run through their pull request; push covers main only, so a PR
+  # is not gated twice.
   push:
-    branches: ['**']
+    branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      ui-constraint:
+        description: 'Composer constraint for middag-io/ui (e.g. 1.14.0-RC1). Empty: composer.json.'
+        required: false
+        default: ''
+      framework-constraint:
+        description: 'Composer constraint for middag-io/framework (needed for a ui major). Empty: composer.json.'
+        required: false
+        default: ''
+      moodle-constraint:
+        description: 'Composer constraint for middag-io/moodle (needed for a ui major). Empty: composer.json.'
+        required: false
+        default: ''
+      min-stability:
+        description: 'Composer minimum-stability when a constraint is set (dev, alpha, beta, RC, stable).'
+        required: false
+        default: 'RC'
+      react-version:
+        description: 'npm version or tag of @middag-io/react (e.g. 0.50.0-rc.0). Empty: ui/package.json.'
+        required: false
+        default: ''
 
 permissions: {}
 
 concurrency:
   group: render-gate-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
+
+# Release-candidate overrides; empty outside a workflow_dispatch run.
+env:
+  UI_CONSTRAINT: ${{ inputs.ui-constraint }}
+  FRAMEWORK_CONSTRAINT: ${{ inputs.framework-constraint }}
+  MOODLE_CONSTRAINT: ${{ inputs.moodle-constraint }}
+  MIN_STABILITY: ${{ inputs.min-stability }}
+  REACT_VERSION: ${{ inputs.react-version }}
 
 jobs:
   static:
@@ -43,7 +76,7 @@ jobs:
           tools: composer:v2
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
 
@@ -53,8 +86,13 @@ jobs:
       - name: PHP lint
         run: find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l > /dev/null
 
+      - name: Apply release-candidate overrides
+        run: .github/scripts/apply-overrides.sh .
+
       - name: Install the Composer dependencies (no dev)
-        run: composer install --no-dev --prefer-dist --no-interaction --no-progress
+        run: |
+          composer install --no-dev --prefer-dist --no-interaction --no-progress
+          composer show 'middag-io/*'
 
       - name: Build the React entry
         working-directory: ui
@@ -62,6 +100,7 @@ jobs:
           npm ci --no-audit --no-fund
           npm run build
           test -s ../dist/app.js && test -s ../dist/app.css
+          npm ls @middag-io/react
 
       - name: Type-check the E2E suite
         working-directory: e2e
@@ -147,7 +186,7 @@ jobs:
           tools: composer:v2
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
 
@@ -168,6 +207,9 @@ jobs:
           else
             echo "Moodle ${{ matrix.moodle-tag }} bundles its libraries; nothing to install."
           fi
+
+      - name: Apply release-candidate overrides
+        run: plugin/.github/scripts/apply-overrides.sh plugin
 
       - name: Install the plugin's Composer dependencies
         working-directory: plugin
@@ -283,7 +325,7 @@ jobs:
 
       - name: Upload the Playwright report
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report-moodle-${{ matrix.moodle }}
           path: |
