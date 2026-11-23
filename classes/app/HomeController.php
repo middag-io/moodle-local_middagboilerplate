@@ -16,6 +16,7 @@
 
 namespace local_middagboilerplate\app;
 
+use Middag\Framework\Exception\MiddagValidationException;
 use Middag\Framework\Http\Attribute\Auth;
 use Middag\Framework\Http\Session\FlashBag;
 use Middag\Moodle\Http\Controller\AbstractController;
@@ -26,13 +27,15 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * The one Inertia page of the plugin, and a flash round trip to it.
+ * The one Inertia page of the plugin, and two round trips to it.
  *
  * `index` answers with an Inertia response whose `contract` prop is a
  * middag-io/ui PageContract; the adapter adds the shared props (auth, theme,
  * flash, errors, navigation, ...) and @middag-io/react renders it. `flash`
  * leaves a message in the FlashBag and redirects back, so the next render
- * carries a non-empty `flash` prop.
+ * carries a non-empty `flash` prop. `invalid` fails validation the way a form
+ * action does, so the kernel flashes the field errors and redirects back
+ * (303 to the referer): the next render carries a non-empty `errors` prop.
  *
  * @package    local_middagboilerplate
  * @copyright  2026 MIDDAG <https://www.middag.com.br>
@@ -43,12 +46,25 @@ final class HomeController extends AbstractController {
     /** Route names, shared with the navigation registry. */
     public const ROUTE_INDEX = 'index';
     public const ROUTE_FLASH = 'flash';
+    public const ROUTE_INVALID = 'invalid';
 
     /** Inertia component name; ui/src/main.tsx renders it with ContractPage. */
     public const COMPONENT = 'Page';
 
     /** Message the flash route leaves for the next render. */
     public const FLASH_MESSAGE = 'Flash message delivered through the Moodle session.';
+
+    /** Summary of the validation failure the invalid route raises. */
+    public const INVALID_MESSAGE = 'The render gate form is invalid.';
+
+    /**
+     * Field errors the invalid route raises: one field with a single message,
+     * one with a list, so both FieldError shapes reach the wire.
+     */
+    public const INVALID_ERRORS = [
+        'title' => 'Title is required.',
+        'tags' => ['Pick at least one tag.', 'Tags must be unique.'],
+    ];
 
     /**
      * Render the page contract.
@@ -80,6 +96,21 @@ final class HomeController extends AbstractController {
         $bag->add('success', self::FLASH_MESSAGE);
 
         return $this->inertiaRedirect(self::ROUTE_INDEX);
+    }
+
+    /**
+     * Fail validation; the kernel flashes the errors and redirects back.
+     *
+     * The kernel's validation path (not this controller) shapes the flashed
+     * errors, so the gate checks what a real form action would emit.
+     *
+     * @return Response never returns normally
+     */
+    #[Route('/invalid', name: self::ROUTE_INVALID, methods: ['GET'])]
+    public function invalid(): Response {
+        $this->handle();
+
+        throw new MiddagValidationException(self::INVALID_MESSAGE, self::INVALID_ERRORS);
     }
 
     /**

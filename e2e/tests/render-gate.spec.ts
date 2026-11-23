@@ -5,8 +5,11 @@
  * For the plugin page it checks that
  *  - the shared props and the PageContract the server emits validate against
  *    the ui JSON schemas, on the first (HTML) visit and on an Inertia (JSON) visit;
- *  - @middag-io/react renders the contract: page title, navigation and blocks
- *    are on screen, there is no "Invalid page contract." panel and no page error.
+ *  - non-empty `flash` and `errors` props, set through the real session and
+ *    validation paths, keep the ui shape;
+ *  - @middag-io/react renders the contract: page title, navigation and both
+ *    blocks are on screen, with no "Invalid page contract." panel, no alert
+ *    panel (unknown shell, layout or block), no page error and no console error.
  */
 import { expect, test, type Page } from "@playwright/test";
 import {
@@ -15,6 +18,7 @@ import {
   REACT_SCHEMA_DIR,
   UI_SCHEMA_DIR,
   embeddedPage,
+  formErrorsErrors,
   pageContractErrors,
   readSchema,
   sharedPropsErrors,
@@ -23,6 +27,7 @@ import {
 
 const PAGE_PATH = "/local/middagboilerplate/index.php";
 const FLASH_PATH = `${PAGE_PATH}/flash`;
+const INVALID_PATH = `${PAGE_PATH}/invalid`;
 
 const ADMIN_USER = process.env.MOODLE_ADMIN_USER ?? "admin";
 const ADMIN_PASS = process.env.MOODLE_ADMIN_PASS ?? "";
@@ -32,6 +37,15 @@ const PAGE_TITLE = "MIDDAG render gate";
 /** Group and section labels of the NavigationTree (Bootstrap::navigation()); the free BasicShell renders two levels. */
 const NAV_LABELS = ["Boilerplate", "Pages"];
 const FLASH_MESSAGE = "Flash message delivered through the Moodle session.";
+/** Block texts: the metric_card label and the start of the markdown_panel body (lang string pagebody). */
+const METRIC_LABEL = "Moodle release";
+const MARKDOWN_TEXT = "This page is a PageContract built by middag-io/ui";
+/** HomeController::INVALID_MESSAGE and INVALID_ERRORS, as the kernel flashes them. */
+const INVALID_MESSAGE = "The render gate form is invalid.";
+const INVALID_ERRORS = {
+  title: "Title is required.",
+  tags: ["Pick at least one tag.", "Tags must be unique."],
+};
 const INVALID_CONTRACT = "Invalid page contract.";
 
 const SHARED_KEYS = ["auth", "theme", "errors", "navigation"] as const;
@@ -45,10 +59,18 @@ async function login(page: Page): Promise<void> {
   await expect(page).not.toHaveURL(/\/login\/index\.php/);
 }
 
-/** Page errors (uncaught exceptions) raised while the test ran. */
-function collectPageErrors(page: Page): string[] {
+/**
+ * Browser errors raised while the test ran: uncaught exceptions and
+ * console.error output (React error boundaries report through the console).
+ */
+function collectBrowserErrors(page: Page): string[] {
   const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
+  page.on("console", (message) => {
+    if (message.type() === "error") {
+      errors.push(`console.error: ${message.text()} (${message.location().url})`);
+    }
+  });
   return errors;
 }
 
@@ -72,8 +94,12 @@ async function expectRendered(page: Page): Promise<void> {
   for (const label of NAV_LABELS) {
     await expect(root.getByText(label, { exact: true }).first(), `navigation label "${label}"`).toBeVisible();
   }
-  await expect(root.getByText("Moodle release")).toBeVisible();
+  await expect(root.getByText(METRIC_LABEL)).toBeVisible();
+  await expect(root.getByText(MARKDOWN_TEXT)).toBeVisible();
   await expect(root.getByText(INVALID_CONTRACT)).toHaveCount(0);
+  // ContractPage shows role="alert" panels for an unknown shell, layout or
+  // block and for a block that failed to render; the page has none of them.
+  await expect(root.getByRole("alert")).toHaveCount(0);
 }
 
 test("ui schemas and @middag-io/react speak the same contract version", () => {
@@ -89,7 +115,7 @@ test.describe("plugin page as a logged-in user", () => {
   });
 
   test("first visit: valid wire and React renders the contract", async ({ page }) => {
-    const pageErrors = collectPageErrors(page);
+    const browserErrors = collectBrowserErrors(page);
     await page.goto(PAGE_PATH);
 
     const inertia = await embeddedPage(page);
@@ -104,7 +130,7 @@ test.describe("plugin page as a logged-in user", () => {
     expect(props.navigation.activeKey).toBe("boilerplate.pages.home");
 
     await expectRendered(page);
-    expect(pageErrors, "uncaught page errors").toEqual([]);
+    expect(browserErrors, "browser errors").toEqual([]);
   });
 
   test("Inertia visit: the JSON page object carries the same valid wire", async ({ page }) => {
@@ -126,7 +152,7 @@ test.describe("plugin page as a logged-in user", () => {
   });
 
   test("flash round trip: the flash prop is emitted, valid and consumed once", async ({ page }) => {
-    const pageErrors = collectPageErrors(page);
+    const browserErrors = collectBrowserErrors(page);
     await page.goto(FLASH_PATH);
     // The redirect targets the "index" route, generated as index.php/.
     await expect(page).toHaveURL(new RegExp(`${PAGE_PATH.replace(/\./g, "\\.")}/?$`));
@@ -135,9 +161,29 @@ test.describe("plugin page as a logged-in user", () => {
     expectValidWire(inertia);
     expect(inertia.props.flash).toEqual({ success: FLASH_MESSAGE });
     await expectRendered(page);
-    expect(pageErrors, "uncaught page errors").toEqual([]);
+    expect(browserErrors, "browser errors").toEqual([]);
 
     await page.reload();
     expect((await embeddedPage(page)).props).not.toHaveProperty("flash");
+  });
+
+  test("validation round trip: the kernel flashes field errors in the ui FormErrors shape", async ({ page, baseURL }) => {
+    const browserErrors = collectBrowserErrors(page);
+    // The kernel redirects a failed validation back to the referer (303).
+    await page.goto(INVALID_PATH, { referer: new URL(PAGE_PATH, baseURL).toString() });
+    await expect(page).toHaveURL(new RegExp(`${PAGE_PATH.replace(/\./g, "\\.")}$`));
+
+    const inertia = await embeddedPage(page);
+    expectValidWire(inertia);
+    // Hard checks on the non-empty errors slot, independent of the other props.
+    expect(formErrorsErrors(inertia.props.errors), "errors vs ui $defs/FormErrors").toBe("");
+    expect(inertia.props.errors).toEqual(INVALID_ERRORS);
+    expect(inertia.props.flash).toEqual({ error: INVALID_MESSAGE });
+    await expectRendered(page);
+    expect(browserErrors, "browser errors").toEqual([]);
+
+    // The errors are consumed once: the next render carries the empty map.
+    await page.reload();
+    expect.soft((await embeddedPage(page)).props.errors, "errors after reload").toEqual({});
   });
 });
