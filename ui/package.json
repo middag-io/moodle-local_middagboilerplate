@@ -1,0 +1,26 @@
+{
+  "name": "local-middagboilerplate-ui",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "description": "React entry of local_middagboilerplate: renders the Inertia PageContract with @middag-io/react.",
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@middag-io/react": "0.48.0"
+  },
+  "devDependencies": {
+    "@inertiajs/core": "^3.0.0",
+    "@inertiajs/react": "^3.0.0",
+    "@types/node": "^22.20.5",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "typescript": "^5.7.0",
+    "vite": "^6.4.5"
+  }
+}

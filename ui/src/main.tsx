@@ -1,0 +1,59 @@
+/**
+ * React entry of local_middagboilerplate.
+ *
+ * Mounts Inertia on the element middag-io/moodle emits
+ * (`<div id="middag-app">` + `<script type="application/json" data-page="middag-app">`)
+ * and renders every page through @middag-io/react's ContractPage, which
+ * validates the PageContract and resolves shell, layout and blocks from the
+ * registries below. The id must match Bootstrap::APP_ID on the PHP side.
+ */
+import { createRoot } from "react-dom/client";
+import { createInertiaApp, usePage } from "@inertiajs/react";
+import {
+  BasicShell,
+  ContractPage,
+  I18nProvider,
+  MarkdownPanelBlock,
+  MetricCardBlock,
+  ProgressProvider,
+  StackLayout,
+  registerBlock,
+  registerDefaultIcons,
+  registerLayout,
+  registerShell,
+} from "@middag-io/react";
+import type { PageContract } from "@middag-io/react";
+import "@middag-io/react/style.css";
+
+const APP_ID = "middag-app";
+
+// Register only what the page contract uses: one shell, one layout, two blocks.
+registerShell("basic", BasicShell);
+registerLayout("stack", StackLayout);
+registerBlock("metric_card", MetricCardBlock);
+registerBlock("markdown_panel", MarkdownPanelBlock);
+registerDefaultIcons();
+
+/** Every Inertia component renders the `contract` prop (the PHP side always sends "Page"). */
+function Page() {
+  const { props } = usePage<{ contract: PageContract }>();
+  return <ContractPage contract={props.contract} />;
+}
+
+createInertiaApp({
+  id: APP_ID,
+  resolve: () => ({ default: Page }),
+  setup({ el, App, props }) {
+    createRoot(el).render(
+      <ProgressProvider>
+        <App {...props}>
+          {({ Component, props: pageProps, key }) => (
+            <I18nProvider>
+              <Component key={key} {...pageProps} />
+            </I18nProvider>
+          )}
+        </App>
+      </ProgressProvider>,
+    );
+  },
+});
