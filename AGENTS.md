@@ -26,7 +26,7 @@ Docs and commits in EN (public repo).
 - `index.php` front controller; `classes/app/` composition root (`Bootstrap`), controller, navigation registry, session port; `db/access.php` capabilities.
 - `amd/` thin AMD entry the adapter calls (`local_middagboilerplate/inertia_app`); it loads the Vite build in `dist/` (gitignored).
 - `ui/` React entry (Vite); `e2e/` Playwright render gate.
-- Version floors live in one place each: `composer.json` (PHP packages; `middag-io/ui` stays `^1.13` until ui 1.14.0 is tagged) and `ui/package.json` (`@middag-io/react`, exact pin).
+- Version floors live in one place each: `composer.json` (PHP packages: `middag-io/ui ^1.14`, `middag-io/framework ^1.24`, `middag-io/moodle ^1.23`) and `ui/package.json` (`@middag-io/react`, exact pin).
 
 ## Quality gates
 
