@@ -24,4 +24,11 @@
 
 defined('MOODLE_INTERNAL') || die();
 
+$string['middagboilerplate:manage'] = 'Manage the MIDDAG boilerplate';
+$string['middagboilerplate:moderate'] = 'Moderate the MIDDAG boilerplate';
+$string['middagboilerplate:view'] = 'View the MIDDAG boilerplate page';
+$string['missingdependencies'] = 'Composer dependencies are missing: run "composer install --no-dev" in local/middagboilerplate.';
+$string['pagebody'] = 'This page is a PageContract built by middag-io/ui, sent as an Inertia response by middag-io/moodle and rendered by @middag-io/react. No proprietary code is involved.';
+$string['pagesubtitle'] = 'Rendered with the OSS stack only';
+$string['pagetitle'] = 'MIDDAG render gate';
 $string['pluginname'] = 'MIDDAG boilerplate';
