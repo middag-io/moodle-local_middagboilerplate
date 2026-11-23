@@ -51,14 +51,18 @@ function collectPageErrors(page: Page): string[] {
   return errors;
 }
 
+/**
+ * Wire checks are soft: a schema violation fails the test but the render
+ * checks after it still run, so one CI run reports both sides.
+ */
 function expectValidWire(inertia: InertiaPage): void {
   expect(inertia.component).toBe("Page");
   for (const key of SHARED_KEYS) {
-    expect(inertia.props, `shared prop "${key}"`).toHaveProperty(key);
+    expect.soft(inertia.props, `shared prop "${key}"`).toHaveProperty(key);
   }
-  expect(sharedPropsErrors(inertia.props), "shared props vs ui schema").toBe("");
-  expect(pageContractErrors(inertia.props.contract), "PageContract vs ui schema").toBe("");
-  expect((inertia.props.contract as { version?: string }).version).toBe(CONTRACT_VERSION);
+  expect.soft(sharedPropsErrors(inertia.props), "shared props vs ui schema").toBe("");
+  expect.soft(pageContractErrors(inertia.props.contract), "PageContract vs ui schema").toBe("");
+  expect.soft((inertia.props.contract as { version?: string }).version).toBe(CONTRACT_VERSION);
 }
 
 async function expectRendered(page: Page): Promise<void> {
@@ -121,7 +125,8 @@ test.describe("plugin page as a logged-in user", () => {
   test("flash round trip: the flash prop is emitted, valid and consumed once", async ({ page }) => {
     const pageErrors = collectPageErrors(page);
     await page.goto(FLASH_PATH);
-    await expect(page).toHaveURL(new RegExp(`${PAGE_PATH.replace(/\./g, "\\.")}$`));
+    // The redirect targets the "index" route, generated as index.php/.
+    await expect(page).toHaveURL(new RegExp(`${PAGE_PATH.replace(/\./g, "\\.")}/?$`));
 
     const inertia = await embeddedPage(page);
     expectValidWire(inertia);
