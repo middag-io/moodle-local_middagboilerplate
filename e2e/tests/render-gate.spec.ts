@@ -29,7 +29,8 @@ const ADMIN_PASS = process.env.MOODLE_ADMIN_PASS ?? "";
 
 /** Texts the plugin emits (lang/en and HomeController). */
 const PAGE_TITLE = "MIDDAG render gate";
-const NAV_ITEM = "Render gate";
+/** Group and section labels of the NavigationTree (Bootstrap::navigation()); the free BasicShell renders two levels. */
+const NAV_LABELS = ["Boilerplate", "Pages"];
 const FLASH_MESSAGE = "Flash message delivered through the Moodle session.";
 const INVALID_CONTRACT = "Invalid page contract.";
 
@@ -68,7 +69,9 @@ function expectValidWire(inertia: InertiaPage): void {
 async function expectRendered(page: Page): Promise<void> {
   const root = page.locator(`#${APP_ID}`);
   await expect(root.getByText(PAGE_TITLE).first()).toBeVisible();
-  await expect(root.getByText(NAV_ITEM).first()).toBeVisible();
+  for (const label of NAV_LABELS) {
+    await expect(root.getByText(label, { exact: true }).first(), `navigation label "${label}"`).toBeVisible();
+  }
   await expect(root.getByText("Moodle release")).toBeVisible();
   await expect(root.getByText(INVALID_CONTRACT)).toHaveCount(0);
 }

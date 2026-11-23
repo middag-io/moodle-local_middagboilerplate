@@ -38,4 +38,7 @@ if (!$DB->get_manager()->table_exists('local_middagboilerplate_widget')) {
     exit(1);
 }
 
+// Proves the CI error log is wired: the gate's last step looks for this line.
+error_log('render-gate-marker: PHP error log is wired');
+
 echo "local_middagboilerplate {$version} installed; table local_middagboilerplate_widget exists.\n";
