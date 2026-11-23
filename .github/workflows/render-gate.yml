@@ -261,8 +261,14 @@ jobs:
       - name: No PHP errors from the plugin or its libraries
         if: always()
         run: |
-          touch "$PHP_ERROR_LOG"
-          if grep -E 'PHP (Fatal|Warning|Parse)|middagboilerplate|middag-io' "$PHP_ERROR_LOG"; then
+          # check-install.php wrote a marker line: without it the log is not wired
+          # and an empty log would prove nothing.
+          if ! grep -q 'render-gate-marker' "$PHP_ERROR_LOG" 2>/dev/null; then
+            echo "::error::The PHP error log is not wired ($PHP_ERROR_LOG has no marker line)"
+            exit 1
+          fi
+          echo "PHP error log: $(wc -l < "$PHP_ERROR_LOG") line(s)"
+          if grep -v 'render-gate-marker' "$PHP_ERROR_LOG" | grep -E 'PHP (Fatal|Warning|Parse)|middagboilerplate|middag-io'; then
             echo "::error::PHP errors logged while the gate ran (see above)"
             exit 1
           fi
