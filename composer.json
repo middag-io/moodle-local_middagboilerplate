@@ -1,6 +1,6 @@
 {
     "name": "middag-io/moodle-local_middagboilerplate",
-    "description": "OSS boilerplate Moodle plugin demonstrating middag-io typed schema tooling (typed #[Table] descriptor classes rendered to install.xml).",
+    "description": "OSS boilerplate Moodle plugin for the middag-io stack: typed #[Table] schema descriptors rendered to install.xml, and a real Inertia page rendered by @middag-io/react through middag-io/moodle.",
     "type": "moodle-local",
     "license": "GPL-3.0-or-later",
     "authors": [
@@ -10,9 +10,20 @@
         }
     ],
     "require": {
-        "php": ">=8.2",
-        "middag-io/framework": "^1.0"
+        "php": "^8.3",
+        "middag-io/framework": "^1.22",
+        "middag-io/moodle": "^1.21",
+        "middag-io/ui": "^1.13"
     },
+    "config": {
+        "sort-packages": true,
+        "platform": {
+            "php": "8.3.0"
+        },
+        "allow-plugins": false
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
     "scripts": {
         "build:schema": "middag-dev-tools build:schema --format=xmldb --source-dir=classes/schema --output=db/install.xml --xmldb-path=local/middagboilerplate/db --xmldb-version=2026070700 --xmldb-comment=\"XMLDB file for Moodle local/middagboilerplate\"",
         "check:schema": "middag-dev-tools build:schema --format=xmldb --source-dir=classes/schema --output=/tmp/local_middagboilerplate-install-check.xml --xmldb-path=local/middagboilerplate/db --xmldb-version=2026070700 --xmldb-comment=\"XMLDB file for Moodle local/middagboilerplate\" && diff db/install.xml /tmp/local_middagboilerplate-install-check.xml"

@@ -1,0 +1,215 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+namespace local_middagboilerplate\app;
+
+use Closure;
+use InvalidArgumentException;
+use Middag\Ui\Navigation\Contract\NavigationRegistryInterface;
+use Middag\Ui\Navigation\NavigationNode;
+use Middag\Ui\Navigation\NavigationTree;
+
+/**
+ * Minimal navigation registry producing the middag-io/ui NavigationTree.
+ *
+ * The OSS libraries define the registry contract but ship no implementation,
+ * so a plugin without the proprietary core brings its own. Keys are
+ * dot-separated: `group`, `group.section`, `group.section.item`; a node's
+ * parent is its key without the last segment. Route names are resolved to URLs
+ * and capability tokens are checked through the two closures the host passes,
+ * which keeps this class free of host calls.
+ *
+ * Every registration returns a new registry (immutable fluent API).
+ *
+ * @package    local_middagboilerplate
+ * @copyright  2026 MIDDAG <https://www.middag.com.br>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+final class NavigationRegistry implements NavigationRegistryInterface {
+    /** Depth (number of key segments) of a group, a section and an item. */
+    private const DEPTH_GROUP = 1;
+    private const DEPTH_SECTION = 2;
+    private const DEPTH_ITEM = 3;
+
+    /**
+     * Registered nodes, keyed by dot-notation key.
+     *
+     * @var array<string, array{label: string, icon: ?string, weight: int, route: ?string, params: array<string, mixed>,
+     *     capability: ?string, collapsible: bool, defaultOpen: bool, drilldown: bool, badge: ?Closure}>
+     */
+    private array $nodes = [];
+
+    /**
+     * @param Closure(string, array<string, mixed>): string $urlFor route name and parameters to URL
+     * @param Closure(string): bool $isAllowed capability token check for the current user
+     */
+    public function __construct(
+        private readonly Closure $urlFor,
+        private readonly Closure $isAllowed,
+    ) {
+    }
+
+    public function group(string $key, string $label, ?string $icon = null, int $weight = 50): static {
+        return $this->with($key, self::DEPTH_GROUP, $label, $icon, $weight, null, []);
+    }
+
+    public function section(string $key, string $label, ?string $icon = null, int $weight = 50): static {
+        return $this->with($key, self::DEPTH_SECTION, $label, $icon, $weight, null, []);
+    }
+
+    public function item(
+        string $key,
+        string $label,
+        string $route,
+        array $routeParams = [],
+        ?string $icon = null,
+        int $weight = 50,
+    ): static {
+        return $this->with($key, self::DEPTH_ITEM, $label, $icon, $weight, $route, $routeParams);
+    }
+
+    public function capability(string $nodeKey, string $capability): static {
+        return $this->patch($nodeKey, ['capability' => $capability]);
+    }
+
+    public function collapsible(string $groupKey, bool $defaultOpen = false): static {
+        return $this->patch($groupKey, ['collapsible' => true, 'defaultOpen' => $defaultOpen]);
+    }
+
+    public function drilldown(string $nodeKey): static {
+        return $this->patch($nodeKey, ['drilldown' => true]);
+    }
+
+    public function badge(string $nodeKey, Closure $resolver): static {
+        return $this->patch($nodeKey, ['badge' => $resolver]);
+    }
+
+    public function build(string $activeRoute): NavigationTree {
+        $activeKey = '';
+        foreach ($this->nodes as $key => $node) {
+            if ($activeRoute !== '' && $node['route'] === $activeRoute && $this->visible($key)) {
+                $activeKey = $key;
+                break;
+            }
+        }
+
+        return new NavigationTree(tree: $this->children('', $activeKey), activeKey: $activeKey);
+    }
+
+    /**
+     * Visible child nodes of `$parent` ('' = roots), sorted by weight then key.
+     *
+     * @return list<NavigationNode>
+     */
+    private function children(string $parent, string $activeKey): array {
+        $keys = array_filter(
+            array_keys($this->nodes),
+            fn (string $key): bool => $this->parentOf($key) === $parent && $this->visible($key),
+        );
+        usort($keys, fn (string $a, string $b): int => [$this->nodes[$a]['weight'], $a] <=> [$this->nodes[$b]['weight'], $b]);
+
+        return array_map(fn (string $key): NavigationNode => $this->node($key, $activeKey), $keys);
+    }
+
+    private function node(string $key, string $activeKey): NavigationNode {
+        $node = $this->nodes[$key];
+        $badge = $node['badge'] instanceof Closure ? ($node['badge'])() : null;
+
+        return new NavigationNode(
+            key: $key,
+            label: $node['label'],
+            icon: $node['icon'],
+            href: $node['route'] === null ? null : ($this->urlFor)($node['route'], $node['params']),
+            badge: $badge === null ? null : (string) $badge,
+            active: $key === $activeKey,
+            drilldown: $node['drilldown'],
+            collapsible: $node['collapsible'],
+            defaultOpen: $node['defaultOpen'],
+            children: $this->children($key, $activeKey),
+            weight: $node['weight'],
+            capability: $node['capability'],
+        );
+    }
+
+    /** A node is visible when it and every ancestor pass their capability check. */
+    private function visible(string $key): bool {
+        for ($current = $key; $current !== ''; $current = $this->parentOf($current)) {
+            $capability = $this->nodes[$current]['capability'] ?? null;
+            if ($capability !== null && !($this->isAllowed)($capability)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function parentOf(string $key): string {
+        $pos = strrpos($key, '.');
+
+        return $pos === false ? '' : substr($key, 0, $pos);
+    }
+
+    /**
+     * @param array<string, mixed> $params
+     */
+    private function with(
+        string $key,
+        int $depth,
+        string $label,
+        ?string $icon,
+        int $weight,
+        ?string $route,
+        array $params,
+    ): static {
+        if (count(explode('.', $key)) !== $depth) {
+            throw new InvalidArgumentException(sprintf('Navigation key "%s" must have %d dot-separated segment(s).', $key, $depth));
+        }
+        $parent = $this->parentOf($key);
+        if ($parent !== '' && !isset($this->nodes[$parent])) {
+            throw new InvalidArgumentException(sprintf('Navigation key "%s" has no registered parent "%s".', $key, $parent));
+        }
+
+        $clone = clone $this;
+        $clone->nodes[$key] = [
+            'label' => $label,
+            'icon' => $icon,
+            'weight' => $weight,
+            'route' => $route,
+            'params' => $params,
+            'capability' => null,
+            'collapsible' => false,
+            'defaultOpen' => false,
+            'drilldown' => false,
+            'badge' => null,
+        ];
+
+        return $clone;
+    }
+
+    /**
+     * @param array<string, mixed> $changes
+     */
+    private function patch(string $key, array $changes): static {
+        if (!isset($this->nodes[$key])) {
+            throw new InvalidArgumentException(sprintf('Navigation key "%s" is not registered.', $key));
+        }
+
+        $clone = clone $this;
+        $clone->nodes[$key] = array_merge($this->nodes[$key], $changes);
+
+        return $clone;
+    }
+}
