@@ -17,8 +17,8 @@
 /**
  * Version metadata for local_middagboilerplate.
  *
- * OSS boilerplate demonstrating the middag-io schema tooling: typed #[Table]
- * descriptor classes rendered to db/install.xml by `composer build:schema`.
+ * OSS boilerplate for the middag-io stack: typed #[Table] descriptor classes
+ * rendered to db/install.xml, and an Inertia page rendered by @middag-io/react.
  *
  * @package    local_middagboilerplate
  * @copyright  2026 MIDDAG <https://www.middag.com.br>
@@ -28,7 +28,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_middagboilerplate';
-$plugin->version   = 2026070700;
+$plugin->version   = 2026112300;
 $plugin->requires  = 2024100700;
 $plugin->maturity  = MATURITY_ALPHA;
-$plugin->release   = '0.1.0';
+$plugin->release   = '0.2.0';
+$plugin->supported = [405, 503];

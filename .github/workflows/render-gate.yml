@@ -1,0 +1,337 @@
+name: Render gate
+
+# The plugin page rendered in a real Moodle with the OSS stack only
+# (middag-io/moodle + framework + ui, @middag-io/react from npm), checked by
+# Playwright: the shared props and the PageContract the server emits validate
+# against the ui JSON schemas, and React renders the contract without
+# "Invalid page contract.". It is a gate for middag-io/ui release candidates:
+# run it by hand (workflow_dispatch) with the candidate versions as inputs;
+# .github/scripts/apply-overrides.sh swaps them in before anything installs.
+#
+# Every dependency is public (Packagist and npm): no secrets, no private
+# Composer auth. The database password and the Moodle admin password below are
+# throwaway values that exist only inside the job.
+
+on:
+  # Branches run through their pull request; push covers main only, so a PR
+  # is not gated twice.
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      ui-constraint:
+        description: 'Composer constraint for middag-io/ui (e.g. 1.14.0-RC1). Empty: composer.json.'
+        required: false
+        default: ''
+      framework-constraint:
+        description: 'Composer constraint for middag-io/framework (needed for a ui major). Empty: composer.json.'
+        required: false
+        default: ''
+      moodle-constraint:
+        description: 'Composer constraint for middag-io/moodle (needed for a ui major). Empty: composer.json.'
+        required: false
+        default: ''
+      min-stability:
+        description: 'Composer minimum-stability when a constraint is set (dev, alpha, beta, RC, stable).'
+        required: false
+        default: 'RC'
+      react-version:
+        description: 'npm version or tag of @middag-io/react (e.g. 0.50.0-rc.0). Empty: ui/package.json.'
+        required: false
+        default: ''
+
+permissions: {}
+
+concurrency:
+  group: render-gate-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+# Release-candidate overrides; empty outside a workflow_dispatch run.
+env:
+  UI_CONSTRAINT: ${{ inputs.ui-constraint }}
+  FRAMEWORK_CONSTRAINT: ${{ inputs.framework-constraint }}
+  MOODLE_CONSTRAINT: ${{ inputs.moodle-constraint }}
+  MIN_STABILITY: ${{ inputs.min-stability }}
+  REACT_VERSION: ${{ inputs.react-version }}
+
+jobs:
+  static:
+    name: Static checks
+    runs-on: ${{ vars.RUNNER_LABEL_CTR || 'ubuntu-24.04-arm' }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the plugin
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up PHP 8.3
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.3'
+          coverage: none
+          tools: composer:v2
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+
+      - name: composer validate
+        run: composer validate --no-check-publish
+
+      - name: PHP lint
+        run: find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l > /dev/null
+
+      - name: Apply release-candidate overrides
+        run: .github/scripts/apply-overrides.sh .
+
+      - name: Install the Composer dependencies (no dev)
+        run: |
+          composer install --no-dev --prefer-dist --no-interaction --no-progress
+          composer show 'middag-io/*'
+
+      - name: NavigationRegistry matches the installed ui interface
+        run: php .github/scripts/check-navigation-parity.php
+
+      - name: Build the React entry
+        working-directory: ui
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+          test -s ../dist/app.js && test -s ../dist/app.css
+          npm ls @middag-io/react
+
+      - name: Type-check the E2E suite
+        working-directory: e2e
+        run: |
+          npm ci --no-audit --no-fund
+          npm run typecheck
+
+  render:
+    name: Render (Moodle ${{ matrix.moodle }}, PHP ${{ matrix.php }}, pgsql)
+    # Same pattern as the other private middag-io repos: the heavy job with
+    # service containers runs on the XL runner, with a hosted fallback.
+    runs-on: ${{ vars.RUNNER_LABEL_XL || 'ubuntu-24.04-arm' }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Moodle tag and the highest PHP both that Moodle and the plugin
+          # (^8.3) support; tags follow middag-io/middag-php-moodle engines.yml.
+          - moodle: '4.5'
+            moodle-tag: v4.5.16
+            php: '8.3'
+          - moodle: '5.3'
+            moodle-tag: v5.3.1
+            php: '8.4'
+    services:
+      db:
+        # PostgreSQL 17 is the floor of Moodle 5.3 and satisfies 4.5.
+        image: postgres:17
+        env:
+          POSTGRES_USER: moodle
+          POSTGRES_PASSWORD: moodle
+          POSTGRES_DB: moodle
+        ports:
+          - 5432
+        options: >-
+          --health-cmd "pg_isready -U moodle -d moodle"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 40
+    env:
+      MOODLE_DIR: ${{ github.workspace }}/moodle
+      MOODLE_URL: http://127.0.0.1:8000
+      MOODLE_ADMIN_USER: admin
+      MOODLE_ADMIN_PASS: Gate-Admin-1
+    steps:
+      # The service publishes its port on a random host port.
+      - name: Export the database port and work directories
+        env:
+          MAPPED_PORT: ${{ job.services.db.ports['5432'] }}
+        run: |
+          {
+            echo "DB_PORT=${MAPPED_PORT}"
+            echo "MOODLE_DATA=${RUNNER_TEMP}/moodledata"
+            echo "SERVER_LOG=${RUNNER_TEMP}/php-server.log"
+            echo "PHP_ERROR_LOG=${RUNNER_TEMP}/php-error.log"
+          } >> "$GITHUB_ENV"
+
+      - name: Check out the plugin
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: plugin
+          persist-credentials: false
+
+      - name: Check out Moodle ${{ matrix.moodle-tag }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: moodle/moodle
+          ref: ${{ matrix.moodle-tag }}
+          path: moodle
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up PHP ${{ matrix.php }}
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: curl, exif, gd, iconv, intl, mbstring, pgsql, soap, sodium, xml, xmlreader, zip
+          ini-values: max_input_vars=5000, memory_limit=512M
+          coverage: none
+          tools: composer:v2
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+
+      # Moodle 5.1+ serves from public/ and manages its libraries with Composer.
+      - name: Locate the Moodle web root
+        run: |
+          if [ -d "$MOODLE_DIR/public" ]; then docroot="$MOODLE_DIR/public"; else docroot="$MOODLE_DIR"; fi
+          {
+            echo "MOODLE_DOCROOT=${docroot}"
+            echo "PLUGIN_DIR=${docroot}/local/middagboilerplate"
+          } >> "$GITHUB_ENV"
+
+      - name: Install Moodle's Composer dependencies
+        working-directory: moodle
+        run: |
+          if [ -d public ] && [ -f composer.lock ]; then
+            composer install --no-interaction --no-progress --prefer-dist --no-dev
+          else
+            echo "Moodle ${{ matrix.moodle-tag }} bundles its libraries; nothing to install."
+          fi
+
+      - name: Apply release-candidate overrides
+        run: plugin/.github/scripts/apply-overrides.sh plugin
+
+      - name: Install the plugin's Composer dependencies
+        working-directory: plugin
+        run: |
+          composer install --no-dev --prefer-dist --no-interaction --no-progress
+          composer show 'middag-io/*'
+
+      - name: Build the React entry
+        working-directory: plugin/ui
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+          npm ls @middag-io/react
+
+      # A copy, not a symlink: index.php finds config.php relative to its own
+      # real path.
+      - name: Put the plugin into Moodle
+        run: |
+          mkdir -p "$PLUGIN_DIR"
+          cp -a plugin/. "$PLUGIN_DIR/"
+          rm -rf "$PLUGIN_DIR/.git" "$PLUGIN_DIR/ui/node_modules" "$PLUGIN_DIR/e2e"
+
+      - name: Write config.php
+        run: |
+          mkdir -p "$MOODLE_DATA"
+          cat > "$MOODLE_DIR/config.php" <<'PHP'
+          <?php
+          unset($CFG);
+          global $CFG;
+          $CFG = new stdClass();
+          $CFG->dbtype    = 'pgsql';
+          $CFG->dblibrary = 'native';
+          $CFG->dbhost    = '127.0.0.1';
+          $CFG->dbname    = 'moodle';
+          $CFG->dbuser    = 'moodle';
+          $CFG->dbpass    = 'moodle';
+          $CFG->prefix    = 'mdl_';
+          $CFG->dboptions = ['dbpersist' => 0, 'dbport' => (int) getenv('DB_PORT'), 'dbsocket' => ''];
+          $CFG->wwwroot   = getenv('MOODLE_URL');
+          $CFG->dataroot  = getenv('MOODLE_DATA');
+          $CFG->admin     = 'admin';
+          $CFG->directorypermissions = 02777;
+          // Full debugging, logged instead of displayed: a notice printed into
+          // the response would corrupt the Inertia JSON. The log is checked below.
+          $CFG->debug = E_ALL;
+          $CFG->debugdisplay = 0;
+          @ini_set('log_errors', '1');
+          @ini_set('error_log', getenv('PHP_ERROR_LOG'));
+          // Moodle 5.1+ keeps lib/ under public/.
+          require_once(is_file(__DIR__ . '/lib/setup.php') ? __DIR__ . '/lib/setup.php' : __DIR__ . '/public/lib/setup.php');
+          PHP
+
+      - name: Install Moodle with the plugin
+        working-directory: moodle
+        run: |
+          script=admin/cli/install_database.php
+          [ -f "$script" ] || script=public/admin/cli/install_database.php
+          php "$script" --agree-license --adminuser="$MOODLE_ADMIN_USER" --adminpass="$MOODLE_ADMIN_PASS" \
+            --adminemail=admin@example.com --fullname='Render gate' --shortname=gate
+          php "$GITHUB_WORKSPACE/plugin/.github/scripts/check-install.php" "$MOODLE_DIR/config.php"
+
+      # One process: with PHP_CLI_SERVER_WORKERS the server died mid-run on
+      # Moodle 5.3 / PHP 8.4. Moodle serialises a session's requests anyway.
+      - name: Start the PHP web server
+        run: |
+          nohup php -S 127.0.0.1:8000 -t "$MOODLE_DOCROOT" > "$SERVER_LOG" 2>&1 &
+          echo "SERVER_PID=$!" >> "$GITHUB_ENV"
+          for _ in $(seq 1 60); do
+            if curl -fsS -o /dev/null "$MOODLE_URL/login/index.php"; then exit 0; fi
+            sleep 1
+          done
+          echo "Moodle did not answer on $MOODLE_URL" >&2
+          cat "$SERVER_LOG" >&2
+          exit 1
+
+      # The persistent self-hosted runners run unattended-upgrades, which can
+      # hold the dpkg lock; wait for it instead of failing.
+      - name: Install Playwright and Chromium
+        working-directory: plugin/e2e
+        run: |
+          echo 'DPkg::Lock::Timeout "300";' | sudo tee /etc/apt/apt.conf.d/99-dpkg-lock-timeout > /dev/null
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Run the render gate
+        working-directory: plugin/e2e
+        env:
+          CI: 'true'
+        run: npx playwright test
+
+      - name: No PHP errors from the plugin or its libraries
+        if: always()
+        run: |
+          # check-install.php wrote a marker line: without it the log is not wired
+          # and an empty log would prove nothing.
+          if ! grep -q 'render-gate-marker' "$PHP_ERROR_LOG" 2>/dev/null; then
+            echo "::error::The PHP error log is not wired ($PHP_ERROR_LOG has no marker line)"
+            exit 1
+          fi
+          echo "PHP error log: $(wc -l < "$PHP_ERROR_LOG") line(s)"
+          if grep -v 'render-gate-marker' "$PHP_ERROR_LOG" | grep -E 'PHP (Fatal|Warning|Parse)|middagboilerplate|middag-io'; then
+            echo "::error::PHP errors logged while the gate ran (see above)"
+            exit 1
+          fi
+          echo "No PHP errors logged by the plugin or the middag-io libraries."
+
+      - name: Dump the web server log
+        if: failure()
+        run: |
+          if kill -0 "$SERVER_PID" 2>/dev/null; then echo "PHP server still running"; else echo "PHP server is gone"; fi
+          tail -n 200 "$SERVER_LOG" || true
+          sudo dmesg 2>/dev/null | grep -iE 'segfault|killed process|oom' | tail -n 20 || true
+
+      - name: Upload the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-moodle-${{ matrix.moodle }}
+          path: |
+            plugin/e2e/playwright-report/
+            plugin/e2e/test-results/
+          retention-days: 7
