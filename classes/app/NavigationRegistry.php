@@ -21,6 +21,7 @@ use InvalidArgumentException;
 use Middag\Ui\Navigation\Contract\NavigationRegistryInterface;
 use Middag\Ui\Navigation\NavigationNode;
 use Middag\Ui\Navigation\NavigationTree;
+use Middag\Ui\Shared\ValueObject\Translatable;
 
 /**
  * Minimal navigation registry producing the middag-io/ui NavigationTree.
@@ -47,8 +48,9 @@ final class NavigationRegistry implements NavigationRegistryInterface {
     /**
      * Registered nodes, keyed by dot-notation key.
      *
-     * @var array<string, array{label: string, icon: ?string, weight: int, route: ?string, params: array<string, mixed>,
-     *     capability: ?string, collapsible: bool, defaultOpen: bool, drilldown: bool, badge: ?Closure}>
+     * @var array<string, array{label: string|Translatable, icon: ?string, weight: int, route: ?string, href: ?string,
+     *     params: array<string, mixed>, capability: ?string, collapsible: bool, defaultOpen: bool, drilldown: bool,
+     *     badge: ?Closure, entityType: ?string, badgeVariant: ?string, statusColor: ?string, target: ?string}>
      */
     private array $nodes = [];
 
@@ -62,23 +64,74 @@ final class NavigationRegistry implements NavigationRegistryInterface {
     ) {
     }
 
-    public function group(string $key, string $label, ?string $icon = null, int $weight = 50): static {
-        return $this->with($key, self::DEPTH_GROUP, $label, $icon, $weight, null, []);
+    public function group(
+        string $key,
+        string|Translatable $label,
+        ?string $icon = null,
+        int $weight = 50,
+        ?string $entityType = null,
+        ?string $badgeVariant = null,
+        ?string $statusColor = null,
+    ): static {
+        return $this->with($key, self::DEPTH_GROUP, $label, $icon, $weight, null, [], [
+            'entityType' => $entityType,
+            'badgeVariant' => $badgeVariant,
+            'statusColor' => $statusColor,
+        ]);
     }
 
-    public function section(string $key, string $label, ?string $icon = null, int $weight = 50): static {
-        return $this->with($key, self::DEPTH_SECTION, $label, $icon, $weight, null, []);
+    public function section(
+        string $key,
+        string|Translatable $label,
+        ?string $icon = null,
+        int $weight = 50,
+        ?string $entityType = null,
+        ?string $badgeVariant = null,
+        ?string $statusColor = null,
+    ): static {
+        return $this->with($key, self::DEPTH_SECTION, $label, $icon, $weight, null, [], [
+            'entityType' => $entityType,
+            'badgeVariant' => $badgeVariant,
+            'statusColor' => $statusColor,
+        ]);
     }
 
+    /**
+     * An item links either to a route or to an external `$href` (an absolute
+     * lowercase `http://` or `https://` URL), never both.
+     *
+     * @param array<string, mixed> $routeParams
+     */
     public function item(
         string $key,
-        string $label,
-        string $route,
+        string|Translatable $label,
+        ?string $route,
         array $routeParams = [],
         ?string $icon = null,
         int $weight = 50,
+        ?string $entityType = null,
+        ?string $badgeVariant = null,
+        ?string $statusColor = null,
+        ?string $target = null,
+        ?string $href = null,
     ): static {
-        return $this->with($key, self::DEPTH_ITEM, $label, $icon, $weight, $route, $routeParams);
+        if (($route === null) === ($href === null)) {
+            throw new InvalidArgumentException(sprintf('Navigation item "%s" needs exactly one of a route or an href.', $key));
+        }
+        if ($href !== null && $routeParams !== []) {
+            throw new InvalidArgumentException(sprintf('Navigation item "%s" takes route parameters only with a route.', $key));
+        }
+        if ($href !== null && !str_starts_with($href, 'http://') && !str_starts_with($href, 'https://')) {
+            throw new InvalidArgumentException(sprintf('Navigation item "%s" href must be an absolute http:// or https:// URL.', $key));
+        }
+
+        return $this->with($key, self::DEPTH_ITEM, $label, $icon, $weight, $route, $routeParams, [
+            'entityType' => $entityType,
+            'badgeVariant' => $badgeVariant,
+            'statusColor' => $statusColor,
+            'target' => $target,
+            'href' => $href,
+        ]);
     }
 
     public function capability(string $nodeKey, string $capability): static {
@@ -132,7 +185,7 @@ final class NavigationRegistry implements NavigationRegistryInterface {
             key: $key,
             label: $node['label'],
             icon: $node['icon'],
-            href: $node['route'] === null ? null : ($this->urlFor)($node['route'], $node['params']),
+            href: $node['href'] ?? ($node['route'] === null ? null : ($this->urlFor)($node['route'], $node['params'])),
             badge: $badge === null ? null : (string) $badge,
             active: $key === $activeKey,
             drilldown: $node['drilldown'],
@@ -141,6 +194,10 @@ final class NavigationRegistry implements NavigationRegistryInterface {
             children: $this->children($key, $activeKey),
             weight: $node['weight'],
             capability: $node['capability'],
+            entityType: $node['entityType'],
+            badgeVariant: $node['badgeVariant'],
+            statusColor: $node['statusColor'],
+            target: $node['target'],
         );
     }
 
@@ -163,16 +220,18 @@ final class NavigationRegistry implements NavigationRegistryInterface {
     }
 
     /**
-     * @param array<string, mixed> $params
+     * @param array<string, mixed>   $params
+     * @param array<string, ?string> $extra optional styling and link fields
      */
     private function with(
         string $key,
         int $depth,
-        string $label,
+        string|Translatable $label,
         ?string $icon,
         int $weight,
         ?string $route,
         array $params,
+        array $extra = [],
     ): static {
         if (count(explode('.', $key)) !== $depth) {
             throw new InvalidArgumentException(sprintf('Navigation key "%s" must have %d dot-separated segment(s).', $key, $depth));
@@ -194,6 +253,11 @@ final class NavigationRegistry implements NavigationRegistryInterface {
             'defaultOpen' => false,
             'drilldown' => false,
             'badge' => null,
+            'entityType' => $extra['entityType'] ?? null,
+            'badgeVariant' => $extra['badgeVariant'] ?? null,
+            'statusColor' => $extra['statusColor'] ?? null,
+            'target' => $extra['target'] ?? null,
+            'href' => $extra['href'] ?? null,
         ];
 
         return $clone;
