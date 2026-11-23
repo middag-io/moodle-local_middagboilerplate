@@ -1,0 +1,16 @@
+{
+  "name": "local-middagboilerplate-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Render gate: opens the plugin page in a real Moodle and checks the wire contract and the React render.",
+  "scripts": {
+    "test": "playwright test",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^22.10.0",
+    "ajv": "^8.17.0",
+    "typescript": "^5.7.0"
+  }
+}
