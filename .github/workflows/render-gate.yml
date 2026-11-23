@@ -94,6 +94,9 @@ jobs:
           composer install --no-dev --prefer-dist --no-interaction --no-progress
           composer show 'middag-io/*'
 
+      - name: NavigationRegistry matches the installed ui interface
+        run: php .github/scripts/check-navigation-parity.php
+
       - name: Build the React entry
         working-directory: ui
         run: |
