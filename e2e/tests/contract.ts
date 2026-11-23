@@ -47,8 +47,22 @@ function compile(schema: JsonSchema): ValidateFunction {
   return ajv.compile(schema);
 }
 
-const sharedProps = compile(readSchema(UI_SCHEMA_DIR, "shared-props.json"));
+const sharedPropsSchema = readSchema(UI_SCHEMA_DIR, "shared-props.json");
+const sharedProps = compile(sharedPropsSchema);
 const pageContract = compile(readSchema(UI_SCHEMA_DIR, "page-contract.json"));
+
+/** One definition of a schema, e.g. `$defs/FormErrors`, resolved inside that schema. */
+function compileDef(schema: JsonSchema, def: string): ValidateFunction {
+  const ajv = new Ajv2020({ strict: false, allErrors: true });
+  ajv.addSchema(schema);
+  const validate = ajv.getSchema(`${String(schema.$id)}#/$defs/${def}`);
+  if (validate === undefined) {
+    throw new Error(`No $defs/${def} in ${String(schema.$id)}`);
+  }
+  return validate;
+}
+
+const formErrors = compileDef(sharedPropsSchema, "FormErrors");
 
 function describe(errors: ErrorObject[] | null | undefined): string {
   return (errors ?? []).map((e) => `${e.instancePath || "/"} ${e.message ?? ""} ${JSON.stringify(e.params)}`).join("\n");
@@ -57,6 +71,11 @@ function describe(errors: ErrorObject[] | null | undefined): string {
 /** Validation errors of the shared props, or "" when valid. */
 export function sharedPropsErrors(props: unknown): string {
   return sharedProps(props) ? "" : describe(sharedProps.errors);
+}
+
+/** Validation errors of an `errors` prop against `$defs/FormErrors`, or "" when valid. */
+export function formErrorsErrors(errors: unknown): string {
+  return formErrors(errors) ? "" : describe(formErrors.errors);
 }
 
 /** Validation errors of the PageContract, or "" when valid. */
