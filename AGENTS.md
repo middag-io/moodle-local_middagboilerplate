@@ -26,7 +26,7 @@ Docs and commits in EN (public repo).
 - `index.php` front controller; `classes/app/` composition root (`Bootstrap`), controller, navigation registry, session port; `db/access.php` capabilities.
 - `amd/` thin AMD entry the adapter calls (`local_middagboilerplate/inertia_app`); it loads the Vite build in `dist/` (gitignored).
 - `ui/` React entry (Vite); `e2e/` Playwright render gate.
-- Version floors live in one place each: `composer.json` (PHP packages) and `ui/package.json` (`@middag-io/react`).
+- Version floors live in one place each: `composer.json` (PHP packages; `middag-io/ui` stays `^1.13` until ui 1.14.0 is tagged) and `ui/package.json` (`@middag-io/react`, exact pin).
 
 ## Quality gates
 
@@ -35,7 +35,7 @@ Green before delivering:
 - `composer validate`, `php -l` on changed PHP files;
 - `cd ui && npm ci && npm run build` (type-check + bundle);
 - `cd e2e && npm ci && npm run typecheck`;
-- the `Render gate` workflow (needs a real Moodle; runs on every push);
+- the `Render gate` workflow (needs a real Moodle; runs on pull requests and on pushes to `main`). To gate a ui or react release candidate, run it by hand with the `workflow_dispatch` inputs; `.github/scripts/apply-overrides.sh` swaps the versions in (README, "Gate a release candidate");
 - `composer check:schema` when `classes/schema/` changes (needs `middag-dev-tools` on the `PATH`).
 
 ## Inherited rules (pointers, do not copy)

@@ -39,7 +39,7 @@ All packages are public on Packagist and npm. No private Composer auth is needed
 |-------|------|------|
 | Front controller | `index.php` | Loads the Composer autoloader, calls `Bootstrap::register()`, then `Kernel::handle()` |
 | Composition root | `classes/app/Bootstrap.php` | Names the component, sets the mount id, and gives the adapter its container builder (services and routes) |
-| Controller | `classes/app/HomeController.php` | `index` (`/`) returns `inertia('Page', ['contract' => PageContract])`; `flash` (`/flash`) leaves a flash message and redirects back |
+| Controller | `classes/app/HomeController.php` | `index` (`/`) returns `inertia('Page', ['contract' => PageContract])`; `flash` (`/flash`) leaves a flash message and redirects back; `invalid` (`/invalid`) fails validation, so the kernel flashes field errors and redirects back to the referer |
 | Navigation | `classes/app/NavigationRegistry.php` | Small implementation of the ui `NavigationRegistryInterface` that builds the `NavigationTree` |
 | Session | `classes/app/MoodleSession.php` | Framework session port on Moodle's `$SESSION`, used by the `FlashBag` |
 | Capabilities | `db/access.php` | `local/middagboilerplate:view`, `:moderate`, `:manage` (the adapter's `auth` prop checks them) |
@@ -79,11 +79,45 @@ What it checks, on Moodle 4.5 (PHP 8.3) and 5.3 (PHP 8.4) with PostgreSQL:
 - the plugin installs, and its table from `db/install.xml` exists;
 - the shared props and the `PageContract` validate against the JSON schemas
   shipped in `vendor/middag-io/ui/schema`, on the first (HTML) visit, on an
-  Inertia (JSON) visit, and after a flash redirect;
+  Inertia (JSON) visit, after a flash redirect and after a validation redirect;
+- the non-empty `errors` prop that the kernel flashes after a validation
+  failure validates against `$defs/FormErrors`;
 - the ui schemas and `@middag-io/react` declare the same `x-contract-version`;
-- React renders the title, navigation and blocks, with no "Invalid page
-  contract." panel and no uncaught page error;
+- React renders the title, navigation and both blocks, with no "Invalid page
+  contract." panel, no `role="alert"` panel (unknown shell, layout or block, or
+  a block that failed), no uncaught page error and no `console.error`;
 - no PHP error from the plugin or the middag-io libraries is logged.
+
+The workflow runs on pull requests and on pushes to `main`.
+
+### Gate a release candidate
+
+The committed floors resolve stable releases only: `composer.json` for the PHP
+packages (`middag-io/ui` is `^1.13` until ui 1.14.0 is tagged, then `^1.14`)
+and `ui/package.json` for `@middag-io/react`. To gate a candidate, run the
+workflow by hand with the candidate versions as inputs:
+
+```bash
+gh workflow run render-gate.yml --ref main \
+  -f ui-constraint=1.14.0-RC1 \
+  -f react-version=0.50.0-rc.0
+```
+
+| Input | Effect |
+|-------|--------|
+| `ui-constraint` | Composer constraint for `middag-io/ui` |
+| `framework-constraint`, `moodle-constraint` | Same for `middag-io/framework` and `middag-io/moodle`. Both require `middag-io/ui` themselves, so a ui major (for example `2.0.0-rc.1`) needs matching constraints here too |
+| `min-stability` | Composer `minimum-stability` when a constraint is set (default `RC`; `dev` for a branch, for example `dev-my-branch as 1.14.0`) |
+| `react-version` | npm version or tag of `@middag-io/react` |
+
+`.github/scripts/apply-overrides.sh` applies them before anything installs, in
+both jobs, and the logs print the resolved versions (`composer show`,
+`npm ls`). The same script works locally on a checkout of the plugin:
+
+```bash
+UI_CONSTRAINT=1.14.0-RC1 REACT_VERSION=0.50.0-rc.0 .github/scripts/apply-overrides.sh .
+composer install --no-dev && (cd ui && npm ci && npm run build)
+```
 
 ## Schema tooling
 
