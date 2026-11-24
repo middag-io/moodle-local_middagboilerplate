@@ -57,6 +57,11 @@ async function login(page: Page): Promise<void> {
   await page.locator("#password").fill(ADMIN_PASS);
   await page.locator("#loginbtn").click();
   await expect(page).not.toHaveURL(/\/login\/index\.php/);
+  // Let the landing page (/my/) finish loading before the test navigates on.
+  // On Moodle 5.1+ it pulls dozens of ES modules through r.php; leaving it
+  // mid-load aborts those requests, and the single-process `php -S` of the CI
+  // job dies on the aborted connections, failing every later request.
+  await page.waitForLoadState("networkidle");
 }
 
 /**
