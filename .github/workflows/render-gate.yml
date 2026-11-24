@@ -274,11 +274,13 @@ jobs:
             --adminemail=admin@example.com --fullname='Render gate' --shortname=gate
           php "$GITHUB_WORKSPACE/plugin/.github/scripts/check-install.php" "$MOODLE_DIR/config.php"
 
-      # One process: with PHP_CLI_SERVER_WORKERS the server died mid-run on
-      # Moodle 5.3 / PHP 8.4. Moodle serialises a session's requests anyway.
+      # One process: Moodle serialises a session's requests anyway. The wrapper
+      # logs how the server ended (139 segfault, 141 SIGPIPE, 137 killed), so a
+      # dead server in the dump step comes with its exit status.
       - name: Start the PHP web server
         run: |
-          nohup php -S 127.0.0.1:8000 -t "$MOODLE_DOCROOT" > "$SERVER_LOG" 2>&1 &
+          nohup bash -c 'php -S 127.0.0.1:8000 -t "$MOODLE_DOCROOT"; echo "php -S exited with status $?"' \
+            > "$SERVER_LOG" 2>&1 &
           echo "SERVER_PID=$!" >> "$GITHUB_ENV"
           for _ in $(seq 1 60); do
             if curl -fsS -o /dev/null "$MOODLE_URL/login/index.php"; then exit 0; fi
@@ -324,7 +326,7 @@ jobs:
         run: |
           if kill -0 "$SERVER_PID" 2>/dev/null; then echo "PHP server still running"; else echo "PHP server is gone"; fi
           tail -n 200 "$SERVER_LOG" || true
-          sudo dmesg 2>/dev/null | grep -iE 'segfault|killed process|oom' | tail -n 20 || true
+          sudo dmesg 2>&1 | grep -iE 'segfault|killed process|oom|unhandled|php' | tail -n 20 || true
 
       - name: Upload the Playwright report
         if: failure()
