@@ -325,8 +325,11 @@ jobs:
               client_max_body_size 64m;
 
               location ~ [^/]\.php(/|\$) {
-                  fastcgi_split_path_info ^(.+\.php)(/.+)\$;
-                  try_files \$fastcgi_script_name =404;
+                  # Moodle passes slash arguments as PATH_INFO
+                  # (javascript.php/<rev>/<file>, index.php/flash). No
+                  # try_files here: it resets the split PATH_INFO. A missing
+                  # script is a 404 from php-fpm.
+                  fastcgi_split_path_info ^(.+?\.php)(/.*)\$;
                   fastcgi_pass 127.0.0.1:9000;
                   include fastcgi_params;
                   fastcgi_param PATH_INFO \$fastcgi_path_info;
