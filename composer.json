@@ -11,9 +11,9 @@
     ],
     "require": {
         "php": "^8.3",
-        "middag-io/framework": "^1.24",
-        "middag-io/moodle": "^1.23",
-        "middag-io/ui": "^1.14"
+        "middag-io/framework": "^2.0.0-rc.2",
+        "middag-io/moodle": "^2.0.0-rc.3",
+        "middag-io/ui": "^2.0.0-rc.2"
     },
     "config": {
         "sort-packages": true,
@@ -22,7 +22,7 @@
         },
         "allow-plugins": false
     },
-    "minimum-stability": "stable",
+    "minimum-stability": "dev",
     "prefer-stable": true,
     "scripts": {
         "build:schema": "middag-dev-tools build:schema --format=xmldb --source-dir=classes/schema --output=db/install.xml --xmldb-path=local/middagboilerplate/db --xmldb-version=2026070700 --xmldb-comment=\"XMLDB file for Moodle local/middagboilerplate\"",

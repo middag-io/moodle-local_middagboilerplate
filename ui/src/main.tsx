@@ -22,13 +22,22 @@ import {
   registerLayout,
   registerShell,
 } from "@middag-io/react";
-import type { PageContract } from "@middag-io/react";
+import type { BasicShellProps, PageContract } from "@middag-io/react";
 import "@middag-io/react/style.css";
 
 const APP_ID = "middag-app";
 
+/**
+ * BasicShell embedded in Moodle's page layout. Moodle already renders the
+ * page h1 and its own skip link, so the shell title is an h2 and the shell
+ * skip link is off.
+ */
+function EmbeddedShell(props: BasicShellProps) {
+  return <BasicShell {...props} titleAs="h2" skipLink={false} />;
+}
+
 // Register only what the page contract uses: one shell, one layout, two blocks.
-registerShell("basic", BasicShell);
+registerShell("basic", EmbeddedShell);
 registerLayout("stack", StackLayout);
 registerBlock("metric_card", MetricCardBlock);
 registerBlock("markdown_panel", MarkdownPanelBlock);
