@@ -134,7 +134,7 @@ jobs:
     services:
       db:
         # PostgreSQL 17 is the floor of Moodle 5.3 and satisfies 4.5.
-        image: postgres:17
+        image: public.ecr.aws/docker/library/postgres:17
         env:
           POSTGRES_USER: moodle
           POSTGRES_PASSWORD: moodle
@@ -282,7 +282,7 @@ jobs:
       - name: Start php-fpm and nginx
         env:
           PHP_VERSION: ${{ matrix.php }}
-          NGINX_IMAGE: nginx:1.28-alpine
+          NGINX_IMAGE: public.ecr.aws/docker/library/nginx:1.28-alpine
         run: |
           mkdir -p "$WEB_DIR"
           fpm="$(command -v "php-fpm${PHP_VERSION}" || true)"
