@@ -415,6 +415,39 @@ jobs:
             plugin/e2e/test-results/
           retention-days: 7
 
+      - name: Collect the server logs and runner diagnostics
+        if: always()
+        run: |
+          out="${RUNNER_TEMP}/server-logs"
+          mkdir -p "$out"
+          cp "$WEB_DIR/php-fpm.log" "$out/php-fpm.log" 2>/dev/null || true
+          cp "$WEB_DIR/nginx.conf" "$out/nginx.conf" 2>/dev/null || true
+          cp "$WEB_DIR/php-fpm.conf" "$out/php-fpm.conf" 2>/dev/null || true
+          cp "$PHP_ERROR_LOG" "$out/php-error.log" 2>/dev/null || true
+          if [ -n "${NGINX_CONTAINER:-}" ]; then
+            docker logs "$NGINX_CONTAINER" > "$out/nginx-container.log" 2>&1 || true
+          fi
+          {
+            echo "--- date"; date -u
+            echo "--- uname"; uname -a
+            echo "--- php"; php -v | head -n 2
+            echo "--- memory"; free -m || true
+            echo "--- disk"; df -h "$RUNNER_TEMP" || true
+            echo "--- load"; uptime || true
+            echo "--- oom kills"; (sudo dmesg 2>/dev/null || dmesg 2>/dev/null) | grep -iE 'out of memory|oom|segfault' | tail -n 20 || true
+            echo "--- docker ps"; docker ps -a || true
+            echo "--- php-fpm processes"; ps aux | grep -E 'php-fpm|nginx' | grep -v grep || true
+          } > "$out/diagnostics.log" 2>&1
+
+      - name: Upload the server logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: server-logs-moodle-${{ matrix.moodle }}
+          path: ${{ runner.temp }}/server-logs/
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Stop nginx and php-fpm
         if: always()
         run: |
