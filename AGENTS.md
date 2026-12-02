@@ -10,12 +10,12 @@ Nothing product-specific, no proprietary references.
 **What this repo is NOT:**
 
 - The schema tooling itself lives in the middag-io PHP libs (`middag-php-*`).
-- Product Moodle plugins live in their own repos (`moodle-local_middag`, `moodle-local_helico`, `moodle-mod_helicounidade`).
+- Product Moodle plugins live in their own repositories.
 
 ## Git
 
 - Conventional Commits; **never** `Co-Authored-By`.
-- Base branch: `main` (default; `develop` kept as integration — ADR-002).
+- Base branch: `main`.
 
 ## Language
 
@@ -40,7 +40,7 @@ Green before delivering:
 
 ## Inherited rules (pointers, do not copy)
 
-- Org doctrine via docs-MCP (alias `ops`) or `docs-middag-ops`; planning/backlog in `tool-middag-planning`.
+- Organization rules live in the organization's documentation; the issues of this repository are its backlog.
 
 ## NOT in scope / do not do without permission
 

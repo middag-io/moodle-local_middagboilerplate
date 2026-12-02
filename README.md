@@ -21,6 +21,15 @@ Nothing product-specific, no proprietary references.
 - **Maintainers of the middag-io libraries.** CI renders the page in Moodle 4.5
   and 5.3 and checks the wire contract. It is a release gate for `middag-io/ui`.
 
+## A host plugin
+
+This plugin is a host plugin: it boots the middag-io adapter for its own
+component. One host plugin per site; other plugins contribute through the
+host's `extend_<component>_hookfiles` callback (for this plugin, a plugin
+`local_other` implements `local_other_extend_local_middagboilerplate_hookfiles()`
+in its `lib.php`). Do not install it next to another host plugin on the same
+site: the adapter refuses a second host plugin in one process.
+
 ## Requirements
 
 | What | Version |
