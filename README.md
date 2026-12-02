@@ -21,13 +21,22 @@ Nothing product-specific, no proprietary references.
 - **Maintainers of the middag-io libraries.** CI renders the page in Moodle 4.5
   and 5.3 and checks the wire contract. It is a release gate for `middag-io/ui`.
 
+## A host plugin
+
+This plugin is a host plugin: it boots the middag-io adapter for its own
+component. One host plugin per site; other plugins contribute through the
+host's `extend_<component>_hookfiles` callback (for this plugin, a plugin
+`local_other` implements `local_other_extend_local_middagboilerplate_hookfiles()`
+in its `lib.php`). Do not install it next to another host plugin on the same
+site: the adapter refuses a second host plugin in one process.
+
 ## Requirements
 
 | What | Version |
 |------|---------|
 | Moodle | 4.5 to 5.3 |
 | PHP | 8.3 (Moodle 4.5) or 8.4 (Moodle 5.x) |
-| Composer packages | `middag-io/framework` ^1.22, `middag-io/moodle` ^1.21, `middag-io/ui`: see `composer.json` |
+| Composer packages | `middag-io/framework`, `middag-io/moodle`, `middag-io/ui` 2.0 release candidates: see `composer.json` |
 | npm package | `@middag-io/react`: see `ui/package.json` |
 | Node | 22 (build only) |
 
@@ -93,7 +102,7 @@ The workflow runs on pull requests and on pushes to `main`.
 ### Gate a release candidate
 
 The committed floors resolve stable releases only: `composer.json` for the PHP
-packages (`middag-io/ui ^1.14`, `middag-io/framework ^1.24`, `middag-io/moodle ^1.23`)
+packages (`middag-io/ui ^2.0.0-rc.2`, `middag-io/framework ^2.0.0-rc.2`, `middag-io/moodle ^2.0.0-rc.3`)
 and `ui/package.json` for `@middag-io/react`. To gate a candidate, run the
 workflow by hand with the candidate versions as inputs:
 

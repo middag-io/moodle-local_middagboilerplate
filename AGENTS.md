@@ -10,12 +10,12 @@ Nothing product-specific, no proprietary references.
 **What this repo is NOT:**
 
 - The schema tooling itself lives in the middag-io PHP libs (`middag-php-*`).
-- Product Moodle plugins live in their own repos (`moodle-local_middag`, `moodle-local_helico`, `moodle-mod_helicounidade`).
+- Product Moodle plugins live in their own repositories.
 
 ## Git
 
 - Conventional Commits; **never** `Co-Authored-By`.
-- Base branch: `main` (default; `develop` kept as integration — ADR-002).
+- Base branch: `main`.
 
 ## Language
 
@@ -26,7 +26,7 @@ Docs and commits in EN (public repo).
 - `index.php` front controller; `classes/app/` composition root (`Bootstrap`), controller, navigation registry, session port; `db/access.php` capabilities.
 - `amd/` thin AMD entry the adapter calls (`local_middagboilerplate/inertia_app`); it loads the Vite build in `dist/` (gitignored).
 - `ui/` React entry (Vite); `e2e/` Playwright render gate.
-- Version floors live in one place each: `composer.json` (PHP packages: `middag-io/ui ^1.14`, `middag-io/framework ^1.24`, `middag-io/moodle ^1.23`) and `ui/package.json` (`@middag-io/react`, exact pin).
+- Version floors live in one place each: `composer.json` (PHP packages: `middag-io/ui ^2.0.0-rc.2`, `middag-io/framework ^2.0.0-rc.2`, `middag-io/moodle ^2.0.0-rc.3`, with `minimum-stability: dev` and `prefer-stable: true`) and `ui/package.json` (`@middag-io/react`, exact pin).
 
 ## Quality gates
 
@@ -40,7 +40,7 @@ Green before delivering:
 
 ## Inherited rules (pointers, do not copy)
 
-- Org doctrine via docs-MCP (alias `ops`) or `docs-middag-ops`; planning/backlog in `tool-middag-planning`.
+- Organization rules live in the organization's documentation; the issues of this repository are its backlog.
 
 ## NOT in scope / do not do without permission
 
