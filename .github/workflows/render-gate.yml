@@ -58,7 +58,7 @@ env:
 jobs:
   static:
     name: Static checks
-    runs-on: ${{ vars.RUNNER_LABEL_CTR || 'ubuntu-24.04-arm' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -113,9 +113,7 @@ jobs:
 
   render:
     name: Render (Moodle ${{ matrix.moodle }}, PHP ${{ matrix.php }}, pgsql)
-    # Same pattern as the other private middag-io repos: the heavy job with
-    # service containers runs on the XL runner, with a hosted fallback.
-    runs-on: ${{ vars.RUNNER_LABEL_XL || 'ubuntu-24.04-arm' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
       contents: read
