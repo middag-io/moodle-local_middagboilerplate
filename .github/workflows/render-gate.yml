@@ -112,7 +112,7 @@ jobs:
           npm run typecheck
 
   render:
-    name: Render (Moodle ${{ matrix.moodle }}, PHP ${{ matrix.php }}, pgsql)
+    name: Render (Moodle ${{ matrix.moodle }}, PHP ${{ matrix.php }}${{ matrix.symfony8 && ', Symfony 8' || '' }}, pgsql)
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
@@ -129,6 +129,14 @@ jobs:
           - moodle: '5.3'
             moodle-tag: v5.3.1
             php: '8.4'
+          # The plugin's platform pin (PHP 8.3.0) resolves Symfony 7.4. This
+          # cell lifts the pin so the plugin's vendor/ resolves Symfony 8 and
+          # runs in the same process as the Symfony components Moodle 5.3
+          # ships in its own vendor/.
+          - moodle: '5.3'
+            moodle-tag: v5.3.1
+            php: '8.4'
+            symfony8: true
     services:
       db:
         # PostgreSQL 17 is the floor of Moodle 5.3 and satisfies 4.5.
@@ -214,9 +222,30 @@ jobs:
 
       - name: Install the plugin's Composer dependencies
         working-directory: plugin
+        env:
+          SYMFONY8: ${{ matrix.symfony8 && '1' || '' }}
         run: |
-          composer install --no-dev --prefer-dist --no-interaction --no-progress
+          if [ -n "$SYMFONY8" ]; then
+            composer config --unset platform.php
+            composer update --no-dev --prefer-dist --no-interaction --no-progress
+          else
+            composer install --no-dev --prefer-dist --no-interaction --no-progress
+          fi
           composer show 'middag-io/*'
+
+      - name: Symfony 8 in the plugin, next to Moodle's own Symfony
+        if: matrix.symfony8
+        run: |
+          plugin_sf="$(composer show --working-dir=plugin symfony/http-foundation | sed -n 's/^versions *: *\* *v\{0,1\}//p')"
+          echo "Plugin vendor/: symfony/http-foundation ${plugin_sf}"
+          case "$plugin_sf" in
+            8.*) ;;
+            *) echo "::error::The plugin resolved symfony/http-foundation ${plugin_sf}, not 8.x"; exit 1 ;;
+          esac
+          if [ -f moodle/composer.lock ]; then
+            echo "Moodle vendor/:"
+            composer show --working-dir=moodle 'symfony/*' | sed -n 's/^\(symfony\/[a-z-]*\) *\([^ ]*\).*/  \1 \2/p'
+          fi
 
       - name: Build the React entry
         working-directory: plugin/ui
