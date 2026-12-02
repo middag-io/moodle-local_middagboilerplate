@@ -24,9 +24,9 @@ use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Runtime\ContainerFactory;
 use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Security\Authentication;
-use Middag\Moodle\Security\Capability;
 use Middag\Moodle\Security\Contract\AuthenticationInterface;
 use Middag\Moodle\Security\Contract\CapabilityInterface;
+use Middag\Moodle\Security\MoodleCapabilityChecker;
 use Middag\Ui\Navigation\Contract\NavigationRegistryInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
@@ -75,7 +75,7 @@ final class Bootstrap {
         $container = new ContainerBuilder();
 
         $container->register(AuthenticationInterface::class, Authentication::class)->setPublic(true);
-        $container->register(CapabilityInterface::class, Capability::class)->setPublic(true);
+        $container->register(CapabilityInterface::class, MoodleCapabilityChecker::class)->setPublic(true);
         $container->register(SessionInterface::class, MoodleSession::class)->setPublic(true);
         $container->register(FlashBag::class, FlashBag::class)->setAutowired(true)->setPublic(true);
         $container->register(NavigationRegistryInterface::class, NavigationRegistry::class)
