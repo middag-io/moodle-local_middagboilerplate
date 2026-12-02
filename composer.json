@@ -5,8 +5,8 @@
     "license": "GPL-3.0-or-later",
     "authors": [
         {
-            "name": "Michael Meneses",
-            "email": "michael@middag.com.br"
+            "name": "MIDDAG",
+            "email": "opensource@middag.io"
         }
     ],
     "require": {
