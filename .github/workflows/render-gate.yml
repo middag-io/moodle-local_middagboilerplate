@@ -353,12 +353,11 @@ jobs:
           # and PHP_ERROR_LOG from the environment. rlimit_core lets the master
           # and the workers dump core; process.dumpable keeps workers dumpable.
           # PHP 8.4 workers crash inside the Zend executor (SIGSEGV in
-          # execute_ex) while PHP 8.3 does not. Opcache is turned off on 8.4 to
-          # tell an opcache fault from an executor fault; the opcache state of
-          # each cell is written to the diagnostics log.
+          # execute_ex) while PHP 8.3 does not. The opcache JIT is turned off
+          # on 8.4 to tell a JIT fault from an executor fault.
           opcache_line='; opcache left at the PHP default'
           if [ "${{ matrix.php }}" = "8.4" ]; then
-            opcache_line='php_admin_flag[opcache.enable] = off'
+            opcache_line='php_admin_value[opcache.jit] = disable'
           fi
           echo "opcache in the pool: ${opcache_line}"
           cat > "$WEB_DIR/php-fpm.conf" <<EOF
@@ -506,6 +505,23 @@ jobs:
             exit 0
           fi
           stat -c '%s bytes  %n' "${cores[@]}" | tee "$out/cores.txt"
+          # Debug symbols of the PHP build that crashed, from the debug
+          # component of the archive setup-php installed it from.
+          php_minor="${{ matrix.php }}"
+          php_pkg_version="$(dpkg-query -W -f='${Version}' "php${php_minor}-fpm" 2>/dev/null || true)"
+          echo "php${php_minor}-fpm ${php_pkg_version:-not installed from a package}" | tee "$out/php-package.txt"
+          if [ -n "$php_pkg_version" ]; then
+            codename="$(lsb_release -cs)"
+            # Signed by the key the main PPA entry already uses.
+            keyring="$(ls /etc/apt/keyrings/*ondrej* /usr/share/keyrings/*ondrej* /etc/apt/trusted.gpg.d/*ondrej* 2>/dev/null | head -n 1)"
+            opts=""
+            if [ -n "$keyring" ]; then opts="[signed-by=${keyring}] "; fi
+            echo "deb ${opts}https://ppa.launchpadcontent.net/ondrej/php/ubuntu ${codename} main/debug" \
+              | sudo tee /etc/apt/sources.list.d/ondrej-php-debug.list > /dev/null
+            sudo apt-get update -q > /dev/null 2>&1 || true
+            sudo apt-get install -y -q "php${php_minor}-fpm-dbgsym=${php_pkg_version}" > /dev/null 2>&1 \
+              || echo "::warning::php${php_minor}-fpm-dbgsym ${php_pkg_version} could not be installed; backtraces stay without symbols."
+          fi
           for core in "${cores[@]}"; do
             name="$(basename "$core")"
             # A php-fpm core is read against the php-fpm binary; any other
@@ -516,7 +532,7 @@ jobs:
             esac
             echo "--- ${name}"
             if [ -n "$exe" ]; then
-              gdb -batch -ex bt "$exe" "$core" > "$out/${name}.bt.txt" 2>&1 || true
+              gdb -batch -ex bt -ex "bt full 6" "$exe" "$core" > "$out/${name}.bt.txt" 2>&1 || true
             else
               gdb -batch -ex bt -c "$core" > "$out/${name}.bt.txt" 2>&1 || true
             fi
