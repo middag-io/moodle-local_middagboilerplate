@@ -306,6 +306,11 @@ jobs:
       # one cold job in three, killing every later request. php-fpm runs as the
       # runner user from the PHP that setup-php installed; nginx runs from its
       # official image on the host network, reading the checkout read-only.
+      #
+      # A worker that crashes leaves a core file in $CORE_DIR (rlimit_core in
+      # php-fpm.conf, kernel.core_pattern below); the backtrace step reads it
+      # with gdb when the job fails. The original core_pattern is restored at
+      # the end, since self-hosted runners keep it across jobs.
       - name: Start php-fpm and nginx
         env:
           PHP_VERSION: ${{ matrix.php }}
@@ -319,17 +324,47 @@ jobs:
             fpm="$(command -v "php-fpm${PHP_VERSION}" || echo "/usr/sbin/php-fpm${PHP_VERSION}")"
           fi
           "$fpm" -v | head -n 1
+          echo "FPM_BIN=${fpm}" >> "$GITHUB_ENV"
           for ext in pgsql intl sodium zip gd soap; do
             "$fpm" -m | grep -qx "$ext" || { echo "::error::php-fpm lacks the $ext extension"; exit 1; }
           done
 
+          # Core dumps: the kernel writes them into $CORE_DIR, named after the
+          # executable, pid and time. A runner that refuses the sysctl (for
+          # example inside a container) still runs the gate, without cores.
+          core_dir="${RUNNER_TEMP}/cores"
+          mkdir -p "$core_dir"
+          chmod 1777 "$core_dir"
+          {
+            echo "CORE_DIR=${core_dir}"
+            echo "ORIG_CORE_PATTERN=$(cat /proc/sys/kernel/core_pattern)"
+          } >> "$GITHUB_ENV"
+          sudo sysctl -w "kernel.core_pattern=${core_dir}/core.%e.%p.%t" \
+            || echo "::warning::Could not set kernel.core_pattern; a crashed worker leaves no core file"
+          # php-fpm refuses to start when rlimit_core asks for more than the
+          # hard limit, so the directive is written only when it can apply.
+          rlimit_core='rlimit_core = unlimited'
+          if [ "$(ulimit -H -c)" != unlimited ]; then
+            echo "::warning::Hard core size limit is $(ulimit -H -c); php-fpm keeps its default and may leave no core file"
+            rlimit_core='; rlimit_core left at the hard limit'
+          fi
+
           # clear_env = no: config.php reads DB_PORT, MOODLE_URL, MOODLE_DATA
-          # and PHP_ERROR_LOG from the environment.
+          # and PHP_ERROR_LOG from the environment. rlimit_core lets the master
+          # and the workers dump core; process.dumpable keeps workers dumpable.
+          # opcache.jit disabled on PHP 8.4 cells: SIGSEGV in execute_ex on
+          # 8.4.28 with the JIT on; upstream report pending.
+          opcache_line='; opcache left at the PHP default'
+          if [ "${{ matrix.php }}" = "8.4" ]; then
+            opcache_line='php_admin_value[opcache.jit] = disable'
+          fi
+          echo "opcache in the pool: ${opcache_line}"
           cat > "$WEB_DIR/php-fpm.conf" <<EOF
           [global]
           pid = ${WEB_DIR}/php-fpm.pid
           error_log = ${WEB_DIR}/php-fpm.log
           daemonize = yes
+          ${rlimit_core}
 
           [moodle]
           listen = 127.0.0.1:9000
@@ -337,8 +372,11 @@ jobs:
           pm.max_children = 4
           clear_env = no
           catch_workers_output = yes
+          ${rlimit_core}
+          process.dumpable = yes
           php_admin_value[memory_limit] = 512M
           php_admin_value[max_input_vars] = 5000
+          ${opcache_line}
           EOF
           "$fpm" --fpm-config "$WEB_DIR/php-fpm.conf"
 
@@ -436,11 +474,69 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report-moodle-${{ matrix.moodle }}
+          name: playwright-report-moodle-${{ matrix.moodle }}-php-${{ matrix.php }}${{ matrix.symfony8 && '-symfony8' || '' }}
           path: |
             plugin/e2e/playwright-report/
             plugin/e2e/test-results/
           retention-days: 7
+
+      # Runs only when the job failed or timed out: one gdb backtrace per core
+      # file, into the server-logs artifact (the cores stay on the runner).
+      - name: Backtraces of crashed PHP workers
+        if: failure() || cancelled()
+        run: |
+          out="${RUNNER_TEMP}/server-logs/backtraces"
+          mkdir -p "$out"
+          shopt -s nullglob
+          cores=("${CORE_DIR:-${RUNNER_TEMP}/cores}"/core.*)
+          if [ "${#cores[@]}" -eq 0 ]; then
+            echo "No core files in ${CORE_DIR:-${RUNNER_TEMP}/cores}." | tee "$out/README.txt"
+            exit 0
+          fi
+          if ! command -v gdb > /dev/null; then
+            echo 'DPkg::Lock::Timeout "300";' | sudo tee /etc/apt/apt.conf.d/99-dpkg-lock-timeout > /dev/null
+            sudo apt-get update -q > /dev/null || true
+            sudo apt-get install -y -q gdb > /dev/null || echo "::warning::gdb could not be installed."
+          fi
+          if ! command -v gdb > /dev/null; then
+            stat -c '%s bytes  %n' "${cores[@]}" | tee "$out/cores.txt"
+            echo "gdb is not available; no backtraces." | tee "$out/README.txt"
+            exit 0
+          fi
+          stat -c '%s bytes  %n' "${cores[@]}" | tee "$out/cores.txt"
+          # Debug symbols of the PHP build that crashed, from the debug
+          # component of the archive setup-php installed it from.
+          php_minor="${{ matrix.php }}"
+          php_pkg_version="$(dpkg-query -W -f='${Version}' "php${php_minor}-fpm" 2>/dev/null || true)"
+          echo "php${php_minor}-fpm ${php_pkg_version:-not installed from a package}" | tee "$out/php-package.txt"
+          if [ -n "$php_pkg_version" ]; then
+            codename="$(lsb_release -cs)"
+            # Signed by the key the main PPA entry already uses.
+            keyring="$(ls /etc/apt/keyrings/*ondrej* /usr/share/keyrings/*ondrej* /etc/apt/trusted.gpg.d/*ondrej* 2>/dev/null | head -n 1)"
+            opts=""
+            if [ -n "$keyring" ]; then opts="[signed-by=${keyring}] "; fi
+            echo "deb ${opts}https://ppa.launchpadcontent.net/ondrej/php/ubuntu ${codename} main/debug" \
+              | sudo tee /etc/apt/sources.list.d/ondrej-php-debug.list > /dev/null
+            sudo apt-get update -q > /dev/null 2>&1 || true
+            sudo apt-get install -y -q "php${php_minor}-fpm-dbgsym=${php_pkg_version}" > /dev/null 2>&1 \
+              || echo "::warning::php${php_minor}-fpm-dbgsym ${php_pkg_version} could not be installed; backtraces stay without symbols."
+          fi
+          for core in "${cores[@]}"; do
+            name="$(basename "$core")"
+            # A php-fpm core is read against the php-fpm binary; any other
+            # core is read alone.
+            exe=""
+            case "$name" in
+              core.php-fpm*) exe="${FPM_BIN:-}" ;;
+            esac
+            echo "--- ${name}"
+            if [ -n "$exe" ]; then
+              gdb -batch -ex bt -ex "bt full 6" "$exe" "$core" > "$out/${name}.bt.txt" 2>&1 || true
+            else
+              gdb -batch -ex bt -c "$core" > "$out/${name}.bt.txt" 2>&1 || true
+            fi
+            cat "$out/${name}.bt.txt"
+          done
 
       - name: Collect the server logs and runner diagnostics
         if: always()
@@ -470,7 +566,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: server-logs-moodle-${{ matrix.moodle }}
+          name: server-logs-moodle-${{ matrix.moodle }}-php-${{ matrix.php }}${{ matrix.symfony8 && '-symfony8' || '' }}
           path: ${{ runner.temp }}/server-logs/
           if-no-files-found: warn
           retention-days: 14
@@ -480,3 +576,6 @@ jobs:
         run: |
           if [ -n "${NGINX_CONTAINER:-}" ]; then docker rm -f "$NGINX_CONTAINER" > /dev/null || true; fi
           if [ -f "$WEB_DIR/php-fpm.pid" ]; then kill "$(cat "$WEB_DIR/php-fpm.pid")" || true; fi
+          if [ -n "${ORIG_CORE_PATTERN:-}" ]; then
+            printf '%s\n' "$ORIG_CORE_PATTERN" | sudo tee /proc/sys/kernel/core_pattern > /dev/null || true
+          fi
