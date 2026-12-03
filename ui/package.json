@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@middag-io/react": "0.52.0"
+    "@middag-io/react": "0.53.0"
   },
   "devDependencies": {
     "@inertiajs/core": "^3.0.0",
