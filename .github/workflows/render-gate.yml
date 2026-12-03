@@ -352,9 +352,8 @@ jobs:
           # clear_env = no: config.php reads DB_PORT, MOODLE_URL, MOODLE_DATA
           # and PHP_ERROR_LOG from the environment. rlimit_core lets the master
           # and the workers dump core; process.dumpable keeps workers dumpable.
-          # PHP 8.4 workers crash inside the Zend executor (SIGSEGV in
-          # execute_ex) while PHP 8.3 does not. The opcache JIT is turned off
-          # on 8.4 to tell a JIT fault from an executor fault.
+          # opcache.jit disabled on PHP 8.4 cells: SIGSEGV in execute_ex on
+          # 8.4.28 with the JIT on; upstream report pending.
           opcache_line='; opcache left at the PHP default'
           if [ "${{ matrix.php }}" = "8.4" ]; then
             opcache_line='php_admin_value[opcache.jit] = disable'
