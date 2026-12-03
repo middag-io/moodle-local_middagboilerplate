@@ -21,6 +21,8 @@ use InvalidArgumentException;
 use Middag\Ui\Navigation\Contract\NavigationRegistryInterface;
 use Middag\Ui\Navigation\NavigationNode;
 use Middag\Ui\Navigation\NavigationTree;
+use Middag\Ui\Shared\Enum\Emphasis;
+use Middag\Ui\Shared\Enum\Tone;
 use Middag\Ui\Shared\ValueObject\Translatable;
 
 /**
@@ -50,7 +52,7 @@ final class NavigationRegistry implements NavigationRegistryInterface {
      *
      * @var array<string, array{label: string|Translatable, icon: ?string, weight: int, route: ?string, href: ?string,
      *     params: array<string, mixed>, capability: ?string, collapsible: bool, defaultOpen: bool, drilldown: bool,
-     *     badge: ?Closure, entityType: ?string, badgeVariant: ?string, statusColor: ?string, target: ?string}>
+     *     badge: ?Closure, entityType: ?string, badgeEmphasis: ?Emphasis, tone: ?Tone, target: ?string}>
      */
     private array $nodes = [];
 
@@ -70,13 +72,13 @@ final class NavigationRegistry implements NavigationRegistryInterface {
         ?string $icon = null,
         int $weight = 50,
         ?string $entityType = null,
-        ?string $badgeVariant = null,
-        ?string $statusColor = null,
+        ?Emphasis $badgeEmphasis = null,
+        ?Tone $tone = null,
     ): static {
         return $this->with($key, self::DEPTH_GROUP, $label, $icon, $weight, null, [], [
             'entityType' => $entityType,
-            'badgeVariant' => $badgeVariant,
-            'statusColor' => $statusColor,
+            'badgeEmphasis' => $badgeEmphasis,
+            'tone' => $tone,
         ]);
     }
 
@@ -86,13 +88,13 @@ final class NavigationRegistry implements NavigationRegistryInterface {
         ?string $icon = null,
         int $weight = 50,
         ?string $entityType = null,
-        ?string $badgeVariant = null,
-        ?string $statusColor = null,
+        ?Emphasis $badgeEmphasis = null,
+        ?Tone $tone = null,
     ): static {
         return $this->with($key, self::DEPTH_SECTION, $label, $icon, $weight, null, [], [
             'entityType' => $entityType,
-            'badgeVariant' => $badgeVariant,
-            'statusColor' => $statusColor,
+            'badgeEmphasis' => $badgeEmphasis,
+            'tone' => $tone,
         ]);
     }
 
@@ -110,8 +112,8 @@ final class NavigationRegistry implements NavigationRegistryInterface {
         ?string $icon = null,
         int $weight = 50,
         ?string $entityType = null,
-        ?string $badgeVariant = null,
-        ?string $statusColor = null,
+        ?Emphasis $badgeEmphasis = null,
+        ?Tone $tone = null,
         ?string $target = null,
         ?string $href = null,
     ): static {
@@ -121,14 +123,14 @@ final class NavigationRegistry implements NavigationRegistryInterface {
         if ($href !== null && $routeParams !== []) {
             throw new InvalidArgumentException(sprintf('Navigation item "%s" takes route parameters only with a route.', $key));
         }
-        if ($href !== null && !str_starts_with($href, 'http://') && !str_starts_with($href, 'https://')) {
+        if ($href !== null && !self::isAbsoluteHttpUrl($href)) {
             throw new InvalidArgumentException(sprintf('Navigation item "%s" href must be an absolute http:// or https:// URL.', $key));
         }
 
         return $this->with($key, self::DEPTH_ITEM, $label, $icon, $weight, $route, $routeParams, [
             'entityType' => $entityType,
-            'badgeVariant' => $badgeVariant,
-            'statusColor' => $statusColor,
+            'badgeEmphasis' => $badgeEmphasis,
+            'tone' => $tone,
             'target' => $target,
             'href' => $href,
         ]);
@@ -195,8 +197,8 @@ final class NavigationRegistry implements NavigationRegistryInterface {
             weight: $node['weight'],
             capability: $node['capability'],
             entityType: $node['entityType'],
-            badgeVariant: $node['badgeVariant'],
-            statusColor: $node['statusColor'],
+            badgeEmphasis: $node['badgeEmphasis'],
+            tone: $node['tone'],
             target: $node['target'],
         );
     }
@@ -213,6 +215,22 @@ final class NavigationRegistry implements NavigationRegistryInterface {
         return true;
     }
 
+    /**
+     * Lowercase `http://` or `https://` prefix, a non-empty host, and no
+     * whitespace or control characters (the registry contract for `$href`).
+     */
+    private static function isAbsoluteHttpUrl(string $href): bool {
+        if (!str_starts_with($href, 'http://') && !str_starts_with($href, 'https://')) {
+            return false;
+        }
+        if (preg_match('/[\x00-\x20\x7F]/', $href) === 1) {
+            return false;
+        }
+        $host = parse_url($href, PHP_URL_HOST);
+
+        return is_string($host) && $host !== '';
+    }
+
     private function parentOf(string $key): string {
         $pos = strrpos($key, '.');
 
@@ -221,7 +239,7 @@ final class NavigationRegistry implements NavigationRegistryInterface {
 
     /**
      * @param array<string, mixed>   $params
-     * @param array<string, ?string> $extra optional styling and link fields
+     * @param array<string, Emphasis|Tone|string|null> $extra optional styling and link fields
      */
     private function with(
         string $key,
@@ -254,8 +272,8 @@ final class NavigationRegistry implements NavigationRegistryInterface {
             'drilldown' => false,
             'badge' => null,
             'entityType' => $extra['entityType'] ?? null,
-            'badgeVariant' => $extra['badgeVariant'] ?? null,
-            'statusColor' => $extra['statusColor'] ?? null,
+            'badgeEmphasis' => $extra['badgeEmphasis'] ?? null,
+            'tone' => $extra['tone'] ?? null,
             'target' => $extra['target'] ?? null,
             'href' => $extra['href'] ?? null,
         ];
