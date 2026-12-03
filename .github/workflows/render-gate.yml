@@ -352,6 +352,15 @@ jobs:
           # clear_env = no: config.php reads DB_PORT, MOODLE_URL, MOODLE_DATA
           # and PHP_ERROR_LOG from the environment. rlimit_core lets the master
           # and the workers dump core; process.dumpable keeps workers dumpable.
+          # PHP 8.4 workers crash inside the Zend executor (SIGSEGV in
+          # execute_ex) while PHP 8.3 does not. Opcache is turned off on 8.4 to
+          # tell an opcache fault from an executor fault; the opcache state of
+          # each cell is written to the diagnostics log.
+          opcache_line='; opcache left at the PHP default'
+          if [ "${{ matrix.php }}" = "8.4" ]; then
+            opcache_line='php_admin_flag[opcache.enable] = off'
+          fi
+          echo "opcache in the pool: ${opcache_line}"
           cat > "$WEB_DIR/php-fpm.conf" <<EOF
           [global]
           pid = ${WEB_DIR}/php-fpm.pid
@@ -369,6 +378,7 @@ jobs:
           process.dumpable = yes
           php_admin_value[memory_limit] = 512M
           php_admin_value[max_input_vars] = 5000
+          ${opcache_line}
           EOF
           "$fpm" --fpm-config "$WEB_DIR/php-fpm.conf"
 
