@@ -55,7 +55,7 @@ All packages are public on Packagist and npm. No private Composer auth is needed
 | AMD entry | `amd/src/inertia_app.js`, `amd/build/inertia_app.min.js` | Called by the adapter on every Inertia page; loads `dist/app.js` and `dist/app.css` |
 | React entry | `ui/src/main.tsx` | `createInertiaApp` + `ContractPage`, with the shell, layout and blocks the page uses |
 
-The shared props (`auth`, `theme`, `flash`, `errors`, `navigation`, `csrf_token`,
+The shared props (`auth`, `theme`, `flash`, `errors`, `navigation`, `csrfToken`,
 `locale`, `scope`) come from the adapter's `InertiaSharedProps`, registered
 when the kernel boots. The plugin supplies only the services they read.
 
