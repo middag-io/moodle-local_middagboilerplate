@@ -21,8 +21,11 @@
  *
  * The composer scan reads composer.json and composer.lock and fails on any
  * middag-io/* package outside the public list. The script check fails on the
- * schema script names and on a script that runs a binary no package of
- * composer.lock provides. The PHPUnit suite runs the same class over fixtures.
+ * schema script names and on a script that runs a binary, a php file or a
+ * `composer exec` binary that neither composer.lock nor the repository
+ * provides. The namespace scan fails on a reference to a Middag\* namespace
+ * outside the public list, in any letter case. The PHPUnit suite runs the
+ * same class over fixtures.
  *
  * @package    local_middagboilerplate
  * @copyright  2026 MIDDAG <https://www.middag.com.br>
@@ -32,17 +35,23 @@
 namespace local_middagboilerplate\ci;
 
 /**
- * The two checks of the OSS purity step.
+ * The checks of the OSS purity step.
  */
 final class oss_purity {
     /** The only middag-io/* Composer packages the boilerplate may depend on. */
     public const ALLOWED_PACKAGES = ['middag-io/framework', 'middag-io/moodle', 'middag-io/ui'];
 
+    /** The only Middag\* namespaces plugin code may reference (PHP namespaces ignore case). */
+    public const ALLOWED_NAMESPACES = ['Framework', 'Moodle', 'Ui'];
+
     /** Script names a schema generator would use; the boilerplate declares none. */
     public const FORBIDDEN_SCRIPTS = ['build:schema', 'check:schema'];
 
-    /** Programs a Composer script may run without a package providing them. */
-    public const HOST_PROGRAMS = ['php', 'composer'];
+    /** Options of the php binary that take the next word as their value. */
+    private const PHP_VALUE_OPTIONS = ['-d', '-c', '-z'];
+
+    /** Options of the php binary that run inline code instead of a file. */
+    private const PHP_CODE_OPTIONS = ['-r', '-R', '-B', '-E'];
 
     /**
      * Middag packages outside the allowlist, in composer.json and composer.lock.
@@ -73,18 +82,30 @@ final class oss_purity {
     }
 
     /**
-     * Schema script names, and scripts that run a binary no locked package provides.
+     * Schema script names, and scripts that run code that neither a locked
+     * package nor the repository provides.
+     *
+     * A script segment runs, by its first word: a binary, which a package of
+     * the lock must provide (`bin`); `php` or `@php` with a file, which must be
+     * a binary of a locked package (`vendor/bin/...`), a file of a locked
+     * package (`vendor/<vendor>/<package>/...`) or a file of the repository;
+     * `composer exec` with a binary, which a package of the lock must provide.
+     * `@name` script references, `php -r` inline code and the other `composer`
+     * commands run nothing from outside.
      *
      * @param array $json decoded composer.json
      * @param array|null $lock decoded composer.lock, null when there is none
+     * @param string|null $root the repository directory, for files a script runs with php; null accepts none
      * @return string[] one line per violation
      */
-    public static function script_violations(array $json, ?array $lock): array {
-        $provided = [];
+    public static function script_violations(array $json, ?array $lock, ?string $root = null): array {
+        $bins = [];
+        $packages = [];
         foreach (['packages', 'packages-dev'] as $section) {
             foreach ($lock[$section] ?? [] as $package) {
+                $packages[strtolower((string) ($package['name'] ?? ''))] = true;
                 foreach ((array) ($package['bin'] ?? []) as $bin) {
-                    $provided[basename((string) $bin)] = true;
+                    $bins[basename((string) $bin)] = true;
                 }
             }
         }
@@ -95,9 +116,10 @@ final class oss_purity {
                 $violations[] = "script {$name}: a schema generator script is not allowed";
             }
             foreach ((array) $commands as $command) {
-                foreach (self::programs((string) $command) as $program) {
-                    if (!isset($provided[$program])) {
-                        $violations[] = "script {$name}: runs {$program}, which no package of composer.lock provides";
+                foreach (self::segments((string) $command) as $words) {
+                    $problem = self::segment_problem($words, $bins, $packages, $root);
+                    if ($problem !== null) {
+                        $violations[] = "script {$name}: {$problem}";
                     }
                 }
             }
@@ -107,7 +129,54 @@ final class oss_purity {
     }
 
     /**
-     * Both checks over a plugin directory.
+     * References to a Middag\* namespace outside the allowlist, case ignored.
+     *
+     * @param string[] $files PHP files to scan
+     * @return string[] one line per violation
+     */
+    public static function namespace_violations(array $files): array {
+        $allowed = array_map('strtolower', self::ALLOWED_NAMESPACES);
+        $violations = [];
+        foreach ($files as $file) {
+            preg_match_all('/(?<![\w\\\\])\\\\?middag\\\\(\w+)/i', (string) file_get_contents($file), $matches);
+            foreach (array_unique($matches[1]) as $namespace) {
+                if (!in_array(strtolower($namespace), $allowed, true)) {
+                    $violations[] = basename($file) . ": references Middag\\{$namespace}, which is not a public middag-io namespace";
+                }
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
+     * The plugin's PHP files: classes/, the entry points and db/.
+     *
+     * @param string $dir plugin directory
+     * @return string[]
+     */
+    public static function plugin_files(string $dir): array {
+        $files = [];
+        if (is_dir($dir . '/classes')) {
+            $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir . '/classes', \FilesystemIterator::SKIP_DOTS));
+            foreach ($iterator as $file) {
+                if ($file->getExtension() === 'php') {
+                    $files[] = $file->getPathname();
+                }
+            }
+        }
+        foreach (['lib.php', 'index.php', 'ajax.php'] as $entry) {
+            if (is_file($dir . '/' . $entry)) {
+                $files[] = $dir . '/' . $entry;
+            }
+        }
+        sort($files);
+
+        return [...$files, ...(glob($dir . '/db/*.php') ?: [])];
+    }
+
+    /**
+     * Every check over a plugin directory.
      *
      * @param string $dir plugin directory
      * @return string[] one line per violation
@@ -119,7 +188,11 @@ final class oss_purity {
         }
         $lock = is_file($dir . '/composer.lock') ? self::read_json($dir . '/composer.lock') : null;
 
-        return [...self::composer_violations($json, $lock), ...self::script_violations($json, $lock)];
+        return [
+            ...self::composer_violations($json, $lock),
+            ...self::script_violations($json, $lock, $dir),
+            ...self::namespace_violations(self::plugin_files($dir)),
+        ];
     }
 
     /**
@@ -129,34 +202,188 @@ final class oss_purity {
      * @return bool
      */
     private static function is_forbidden_package(string $name): bool {
-        $name = strtolower($name);
+        $name = strtolower(trim($name));
 
         return str_starts_with($name, 'middag-io/') && !in_array($name, self::ALLOWED_PACKAGES, true);
     }
 
     /**
-     * The programs a script command runs: the first word of each shell segment,
-     * skipping Composer script references (`@name`) and the host programs.
+     * What one shell segment runs that nothing provides, or null.
      *
-     * @param string $command
-     * @return string[]
+     * @param string[] $words the words of the segment
+     * @param array<string, true> $bins binaries of the locked packages
+     * @param array<string, true> $packages names of the locked packages
+     * @param string|null $root repository directory
+     * @return string|null
      */
-    private static function programs(string $command): array {
-        $programs = [];
-        foreach (preg_split('/&&|\|\||[;|]/', $command) ?: [] as $segment) {
-            $words = preg_split('/\s+/', trim($segment)) ?: [];
-            // Leading VAR=value assignments are not the program.
-            while ($words !== [] && preg_match('/^[A-Za-z_][A-Za-z0-9_]*=/', $words[0]) === 1) {
-                array_shift($words);
+    private static function segment_problem(array $words, array $bins, array $packages, ?string $root): ?string {
+        // Leading VAR=value assignments are not the program.
+        while ($words !== [] && preg_match('/^[A-Za-z_][A-Za-z0-9_]*=/', $words[0]) === 1) {
+            array_shift($words);
+        }
+        $program = array_shift($words) ?? '';
+        if ($program === '') {
+            return null;
+        }
+        $runner = match (true) {
+            $program === '@php', basename($program) === 'php' => 'php',
+            $program === '@composer', basename($program) === 'composer' => 'composer',
+            str_starts_with($program, '@') => 'reference',
+            default => 'binary',
+        };
+
+        if ($runner === 'php') {
+            $file = self::php_file($words);
+            if ($file === null || self::file_is_provided($file, $bins, $packages, $root)) {
+                return null;
             }
-            $word = $words[0] ?? '';
-            if ($word === '' || str_starts_with($word, '@') || in_array($word, self::HOST_PROGRAMS, true)) {
-                continue;
+
+            return "runs {$file} with php, which neither a package of composer.lock nor the repository provides";
+        }
+        if ($runner === 'composer') {
+            if (($words[0] ?? '') !== 'exec') {
+                return null;
             }
-            $programs[] = basename($word);
+            $bin = self::first_argument(array_slice($words, 1));
+            if ($bin === null || isset($bins[basename($bin)])) {
+                return null;
+            }
+
+            return "runs {$bin} with composer exec, which no package of composer.lock provides";
+        }
+        if ($runner === 'binary' && !isset($bins[basename($program)])) {
+            return 'runs ' . basename($program) . ', which no package of composer.lock provides';
         }
 
-        return $programs;
+        return null;
+    }
+
+    /**
+     * The file a php command line runs, or null for inline code or none.
+     *
+     * @param string[] $words the words after the php binary
+     * @return string|null
+     */
+    private static function php_file(array $words): ?string {
+        for ($i = 0; $i < count($words); $i++) {
+            $word = $words[$i];
+            if (in_array($word, self::PHP_CODE_OPTIONS, true)) {
+                return null;
+            }
+            if ($word === '-f') {
+                return $words[$i + 1] ?? null;
+            }
+            if (in_array($word, self::PHP_VALUE_OPTIONS, true)) {
+                $i++;
+                continue;
+            }
+            if ($word === '--' || str_starts_with($word, '-')) {
+                continue;
+            }
+
+            return $word;
+        }
+
+        return null;
+    }
+
+    /**
+     * The first word that is not an option.
+     *
+     * @param string[] $words
+     * @return string|null
+     */
+    private static function first_argument(array $words): ?string {
+        foreach ($words as $word) {
+            if (!str_starts_with($word, '-')) {
+                return $word;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Whether a file a script runs with php comes from the lock or the repository.
+     *
+     * @param string $file
+     * @param array<string, true> $bins
+     * @param array<string, true> $packages
+     * @param string|null $root
+     * @return bool
+     */
+    private static function file_is_provided(string $file, array $bins, array $packages, ?string $root): bool {
+        $file = preg_replace('#^(\./)+#', '', $file) ?? $file;
+        if (str_starts_with($file, 'vendor/bin/')) {
+            return isset($bins[basename($file)]);
+        }
+        if (str_starts_with($file, 'vendor/')) {
+            $parts = explode('/', $file);
+
+            return count($parts) > 3 && isset($packages[strtolower($parts[1] . '/' . $parts[2])]);
+        }
+        if ($root === null || str_starts_with($file, '/') || str_contains($file, '..')) {
+            return false;
+        }
+
+        return is_file($root . '/' . $file);
+    }
+
+    /**
+     * The words of each shell segment of a command, split on `&&`, `||`, `;`
+     * and `|` outside quotes; quotes are removed from the words.
+     *
+     * @param string $command
+     * @return list<list<string>>
+     */
+    private static function segments(string $command): array {
+        $segments = [];
+        $words = [];
+        $word = null;
+        $quote = null;
+        $length = strlen($command);
+        for ($i = 0; $i < $length; $i++) {
+            $char = $command[$i];
+            if ($quote !== null) {
+                if ($char === $quote) {
+                    $quote = null;
+                } else {
+                    $word .= $char;
+                }
+                continue;
+            }
+            if ($char === '"' || $char === "'") {
+                $quote = $char;
+                $word ??= '';
+                continue;
+            }
+            if (ctype_space($char)) {
+                if ($word !== null) {
+                    $words[] = $word;
+                    $word = null;
+                }
+                continue;
+            }
+            if ($char === ';' || $char === '|' || ($char === '&' && ($command[$i + 1] ?? '') === '&')) {
+                if ($word !== null) {
+                    $words[] = $word;
+                    $word = null;
+                }
+                $segments[] = $words;
+                $words = [];
+                if (($char === '&' || $char === '|') && ($command[$i + 1] ?? '') === $char) {
+                    $i++;
+                }
+                continue;
+            }
+            $word .= $char;
+        }
+        if ($word !== null) {
+            $words[] = $word;
+        }
+        $segments[] = $words;
+
+        return array_values(array_filter($segments, static fn (array $segment): bool => $segment !== []));
     }
 
     /**
@@ -186,5 +413,6 @@ if (PHP_SAPI === 'cli' && isset($argv[0]) && realpath($argv[0]) === __FILE__) {
     if ($violations !== []) {
         exit(1);
     }
-    echo "OSS purity: only " . implode(', ', oss_purity::ALLOWED_PACKAGES) . " among the middag-io packages; no schema or unprovided script.\n";
+    echo "OSS purity: only " . implode(', ', oss_purity::ALLOWED_PACKAGES) . " among the middag-io packages and "
+        . "their namespaces; no schema or unprovided script.\n";
 }

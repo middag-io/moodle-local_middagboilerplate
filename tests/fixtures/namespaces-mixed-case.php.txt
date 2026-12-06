@@ -1,0 +1,9 @@
+<?php
+// Fixture of oss_purity_test: references in mixed letter case. PHP resolves
+// namespaces case-insensitively, so each of these names the same namespace.
+use MIDDAG\Acme\Billing;
+use middag\acmeprivate\Thing;
+use middag\framework\Kernel\FrameworkDefaults;
+use Middag\UI\Page\PageBuilder;
+
+new \mIdDaG\Acme\Billing();
