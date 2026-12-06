@@ -167,7 +167,7 @@ The workflow runs on pull requests and on pushes to `main`.
 ### Gate a release candidate
 
 The committed floors pin the current release candidates: `composer.json` for the PHP
-packages (`middag-io/framework ^2.0.0-rc.12`, `middag-io/moodle ^2.0.0-rc.14`, `middag-io/ui ^2.0.0-rc.8`)
+packages (`middag-io/framework ^2.0.0-rc.13`, `middag-io/moodle ^2.0.0-rc.15`, `middag-io/ui ^2.0.0-rc.8`)
 and `ui/package.json` for `@middag-io/react`. To gate a candidate, run the
 workflow by hand with the candidate versions as inputs:
 
