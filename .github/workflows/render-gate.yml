@@ -374,6 +374,8 @@ jobs:
           $CFG->dataroot  = getenv('MOODLE_DATA');
           $CFG->admin     = 'admin';
           $CFG->directorypermissions = 02777;
+          // The cron run reads it; unset, Moodle core logs a warning.
+          $CFG->noreplyaddress = 'noreply@example.com';
           // Full debugging, logged instead of displayed: a notice printed into
           // the response would corrupt the Inertia JSON. The log is checked below.
           $CFG->debug = E_ALL;
@@ -558,7 +560,7 @@ jobs:
           # refusals the gate provokes on purpose at warning; those entries,
           # with their stack trace lines, are not errors.
           if grep -v 'render-gate-marker' "$PHP_ERROR_LOG" \
-            | awk '/^\[/ { quiet = ($0 ~ /^\[[^]]*\] (Debugging: )?\[middag\.(debug|info|notice)\]/ || $0 ~ /^\[[^]]*\] \[middag\.warning\] Uncaught PHP Exception Middag\\Framework\\Exception\\MiddagCsrfTokenMismatchException: /) } !quiet' \
+            | awk '/^\[/ { quiet = ($0 ~ /^\[[^]]*\] (Debugging: |PHP Notice: +)?\[middag\.(debug|info|notice)\]/ || $0 ~ /^\[[^]]*\] \[middag\.warning\] Uncaught PHP Exception Middag\\Framework\\Exception\\MiddagCsrfTokenMismatchException: /) } !quiet' \
             | grep -E 'PHP (Fatal|Warning|Parse)|middagboilerplate|middag-io'; then
             echo "::error::PHP errors logged while the gate ran (see above)"
             exit 1
