@@ -121,12 +121,38 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $this->assertSame([], $this->notes());
     }
 
+    public function test_a_row_written_by_the_failure_transport_is_found_for_its_user(): void {
+        global $DB;
+        $DB->delete_records(Bootstrap::FAILURE_TABLE);
+        $this->setUser($this->carol);
+        // As the worker writes it: the library's transport and the framework's serializer.
+        $transport = new \Middag\Moodle\Bus\MoodleFailureTransport(Bootstrap::FAILURE_TABLE);
+        $transport->send(new \Symfony\Component\Messenger\Envelope(
+            new \local_middagboilerplate\example\ExampleCommand('real row'),
+            [
+                new \Middag\Framework\Bus\Context\UserContextStamp((int) $this->carol->id),
+                new \Symfony\Component\Messenger\Stamp\SentToFailureTransportStamp('async'),
+            ],
+        ));
+        $system = \context_system::instance();
+
+        $this->assertSame([(int) $system->id], array_map('intval', provider::get_contexts_for_userid((int) $this->carol->id)->get_contextids()));
+        provider::export_user_data(new approved_contextlist($this->carol, Bootstrap::COMPONENT, [$system->id]));
+        $data = writer::with_context($system)->get_data([get_string('privacy:path:failed', Bootstrap::COMPONENT)]);
+        $this->assertSame('async', $data->messages[0]->transport);
+        $this->assertStringContainsString('real row', $data->messages[0]->body);
+
+        provider::delete_data_for_user(new approved_contextlist($this->carol, Bootstrap::COMPONENT, [$system->id]));
+        $this->assertSame(0, $DB->count_records(Bootstrap::FAILURE_TABLE));
+    }
+
     public function test_user_of_reads_the_last_user_context_stamp(): void {
         $this->assertSame(7, failed_message_repository::user_of(self::headers(7)));
         $this->assertSame(7, failed_message_repository::user_of(self::headers('7')));
         $this->assertNull(failed_message_repository::user_of(self::headers(null)));
         $this->assertNull(failed_message_repository::user_of(self::headers('07')));
         $this->assertNull(failed_message_repository::user_of(self::headers(0)));
+        $this->assertNull(failed_message_repository::user_of(self::headers('99999999999999999999')));
         $this->assertNull(failed_message_repository::user_of('not json'));
     }
 

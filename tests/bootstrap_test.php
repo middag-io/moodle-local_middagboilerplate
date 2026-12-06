@@ -133,6 +133,30 @@ final class bootstrap_test extends \advanced_testcase {
         $this->assertSame(['loaded'], $output);
     }
 
+    public function test_privacy_requests_without_the_composer_dependencies_fail_loudly(): void {
+        $dir = make_request_directory();
+        mkdir($dir . '/classes/privacy', 0777, true);
+        copy(self::ROOT . '/classes/privacy/provider.php', $dir . '/classes/privacy/provider.php');
+        // Moodle's privacy API, reduced to the names the provider declares.
+        file_put_contents($dir . '/stubs.php', '<?php
+            namespace core_privacy\local\metadata { interface provider {} class collection {} }
+            namespace core_privacy\local\request { interface core_userlist_provider {} class approved_contextlist {}
+                class contextlist {} class userlist {} class approved_userlist {} }
+            namespace core_privacy\local\request\plugin { interface provider {} }
+            namespace { class moodle_exception extends Exception {
+                public function __construct(string $code, string $module = "") { parent::__construct($module . ":" . $code); } } }');
+
+        $code = 'define("MOODLE_INTERNAL", true); require $argv[1]; require $argv[2];'
+            . ' try { local_middagboilerplate\privacy\provider::delete_data_for_user(new core_privacy\local\request\approved_contextlist());'
+            . ' echo "deleted nothing"; } catch (moodle_exception $e) { echo $e->getMessage(); }';
+        $command = escapeshellarg(PHP_BINARY) . ' -n -r ' . escapeshellarg($code) . ' '
+            . escapeshellarg($dir . '/stubs.php') . ' ' . escapeshellarg($dir . '/classes/privacy/provider.php') . ' 2>&1';
+        exec($command, $output, $status);
+
+        $this->assertSame(0, $status, implode("\n", $output));
+        $this->assertSame(['local_middagboilerplate:privacy:nodependencies'], $output);
+    }
+
     public function test_dependencies_check_reports_a_missing_autoloader(): void {
         $missing = new \local_middagboilerplate\check\dependencies(make_request_directory() . '/vendor/autoload.php');
         $present = new \local_middagboilerplate\check\dependencies(self::ROOT . '/vendor/autoload.php');

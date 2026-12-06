@@ -64,7 +64,10 @@ final class failed_message_repository implements PrivacyRepositoryInterface {
             return;
         }
         $messages = [];
-        foreach ($this->rows_of([(int) $contextlist->get_user()->id]) as $row) {
+        global $DB;
+        $ids = array_map(static fn (\stdClass $row): int => (int) $row->id, $this->rows_of([(int) $contextlist->get_user()->id]));
+        $rows = $ids === [] ? [] : $DB->get_records_list($this->table, 'id', $ids, 'id ASC');
+        foreach ($rows as $row) {
             $messages[] = (object) [
                 'transport' => $row->transport,
                 'timecreated' => transform::datetime((int) $row->timecreated),
@@ -100,12 +103,12 @@ final class failed_message_repository implements PrivacyRepositoryInterface {
             return;
         }
         $users = [];
-        foreach ($this->all_rows() as $row) {
+        $this->each_row(static function (\stdClass $row) use (&$users): void {
             $user = self::user_of((string) $row->headers);
             if ($user !== null) {
                 $users[$user] = $user;
             }
-        }
+        });
         $userlist->add_users(array_values($users));
     }
 
@@ -134,37 +137,45 @@ final class failed_message_repository implements PrivacyRepositoryInterface {
 
         return match (true) {
             is_int($id) && $id > 0 => $id,
-            is_string($id) && preg_match('/^[1-9][0-9]{0,18}$/', $id) === 1 => (int) $id,
+            is_string($id) && preg_match('/^[1-9][0-9]*$/', $id) === 1 && (string) (int) $id === $id => (int) $id,
             default => null,
         };
     }
 
     /**
-     * The rows sent for one of the users.
+     * The ids of the rows sent for one of the users.
      *
      * @param int[] $userids
-     * @return \stdClass[]
+     * @return \stdClass[] rows with id and headers only
      */
     private function rows_of(array $userids): array {
         $rows = [];
-        foreach ($this->all_rows() as $row) {
+        $this->each_row(static function (\stdClass $row) use (&$rows, $userids): void {
             if (in_array(self::user_of((string) $row->headers), $userids, true)) {
                 $rows[] = $row;
             }
-        }
+        });
 
         return $rows;
     }
 
     /**
-     * Every row of the table.
+     * Walk the table one row at a time, reading only the id and the headers;
+     * the body is read for the rows an export needs.
      *
-     * @return \stdClass[]
+     * @param callable(\stdClass): void $visit
+     * @return void
      */
-    private function all_rows(): array {
+    private function each_row(callable $visit): void {
         global $DB;
-
-        return array_values($DB->get_records($this->table, null, 'id ASC'));
+        $records = $DB->get_recordset($this->table, null, 'id ASC', 'id, headers');
+        try {
+            foreach ($records as $row) {
+                $visit($row);
+            }
+        } finally {
+            $records->close();
+        }
     }
 
     /**

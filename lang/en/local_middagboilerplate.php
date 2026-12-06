@@ -48,5 +48,6 @@ $string['privacy:metadata:failed:body'] = 'The encoded message, which may contai
 $string['privacy:metadata:failed:headers'] = 'The encoded message headers, including the id of the user the message was sent for.';
 $string['privacy:metadata:failed:timecreated'] = 'The time the message failed.';
 $string['privacy:metadata:failed:transport'] = 'The name of the queue the message came from.';
+$string['privacy:nodependencies'] = 'The privacy request cannot run: the Composer dependencies of the MIDDAG boilerplate are not installed. Run composer install --no-dev in local/middagboilerplate and repeat the request.';
 $string['privacy:path:failed'] = 'Failed messages';
 $string['taskexamplerecurring'] = 'Example recurring command of the MIDDAG boilerplate';

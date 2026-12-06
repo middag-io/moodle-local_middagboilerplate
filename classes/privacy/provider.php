@@ -75,6 +75,7 @@ final class provider implements
      * @return contextlist
      */
     public static function get_contexts_for_userid(int $userid): contextlist {
+        self::require_library();
         return PrivacyProvider::get_contexts_for_userid(Kernel::class, $userid);
     }
 
@@ -85,6 +86,7 @@ final class provider implements
      * @return void
      */
     public static function export_user_data(approved_contextlist $contextlist): void {
+        self::require_library();
         PrivacyProvider::export_user_data(Kernel::class, $contextlist);
     }
 
@@ -95,6 +97,7 @@ final class provider implements
      * @return void
      */
     public static function delete_data_for_all_users_in_context(\context $context): void {
+        self::require_library();
         PrivacyProvider::delete_data_for_all_users_in_context(Kernel::class, $context);
     }
 
@@ -105,6 +108,7 @@ final class provider implements
      * @return void
      */
     public static function delete_data_for_user(approved_contextlist $contextlist): void {
+        self::require_library();
         PrivacyProvider::delete_data_for_user(Kernel::class, $contextlist);
     }
 
@@ -115,6 +119,7 @@ final class provider implements
      * @return void
      */
     public static function get_users_in_context(userlist $userlist): void {
+        self::require_library();
         PrivacyProvider::get_users_in_context(Kernel::class, $userlist);
     }
 
@@ -125,6 +130,25 @@ final class provider implements
      * @return void
      */
     public static function delete_data_for_users(approved_userlist $userlist): void {
+        self::require_library();
         PrivacyProvider::delete_data_for_users(Kernel::class, $userlist);
+    }
+
+    /**
+     * Refuse a privacy request when the Composer dependencies are missing.
+     *
+     * Moodle's privacy manager walks every component, so a missing library
+     * class would fail every export and deletion of the site with a bare
+     * error. This one says what to do, and a deletion is never skipped
+     * silently.
+     *
+     * @param string $class the library class the request needs
+     * @return void
+     * @throws \moodle_exception
+     */
+    public static function require_library(string $class = PrivacyProvider::class): void {
+        if (!class_exists($class)) {
+            throw new \moodle_exception('privacy:nodependencies', 'local_middagboilerplate');
+        }
     }
 }
