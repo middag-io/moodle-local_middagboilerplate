@@ -108,7 +108,7 @@ All packages are public on Packagist and npm. No private Composer auth is needed
 
 | Piece | File | Role |
 |-------|------|------|
-| Front controllers | `index.php`, `ajax.php` | `config.php`, then `Kernel::handle()`; both reach every route of the plugin's router; no `require_login()`: access is declared on the routes |
+| Front controllers | `index.php`, `ajax.php` | `config.php`, then `Kernel::handle()`; both reach every route of the plugin's router; no `require_login()`: access is declared on the routes. Writes that ride the Moodle session (cookie login, sesskey) go through these entries, not through Moodle's native router `r.php`, which is for reads: from Moodle 4.5.17 and 5.3.2 on, core refuses a mutating request on `r.php` without the `X-Moodle-Sesskey` header |
 | Product kernel | `classes/app/Kernel.php` | `final class Kernel extends Middag\Moodle\Runtime\Kernel`: names the component, `ProductFacade`, `ProductModel` and `Bootstrap::build(...)`; the first static call boots it |
 | Slot classes | `classes/app/ProductFacade.php`, `ProductHookFacade.php`, `ProductModel.php` | The product's own facade slot, the framework hook facade in that slot, and the Model base with `OwnsModelSlot` |
 | Composition root | `classes/app/Bootstrap.php` | `build()`: on a warm boot the container `MoodleContainerCache` dumped; on a cold one `FrameworkDefaults`, `MoodleBootstrap` with the failure table, the Inertia configuration (mount id), `cache.app` over the plugin's MUC area, service discovery over `classes/`, `KernelPasses` last, compile and dump. `exportToMoodleDi()` is the `di_configuration` callback of `db/hooks.php` and boots nothing |
