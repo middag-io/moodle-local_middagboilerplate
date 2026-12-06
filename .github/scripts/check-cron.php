@@ -54,6 +54,11 @@ if ($phase === 'queued') {
     if ($waiting !== 1) {
         $failures[] = "expected 1 queued adhoc task of the example, found {$waiting}";
     }
+    $owners = $DB->get_fieldset_select('task_adhoc', 'userid', 'classname = ?', [$taskclass]);
+    $admin = (int) $DB->get_field('user', 'id', ['username' => getenv('MOODLE_ADMIN_USER') ?: 'admin']);
+    if (array_map('intval', $owners) !== [$admin]) {
+        $failures[] = 'the queued task is not owned by the user who queued it';
+    }
     if ($handled !== 0) {
         $failures[] = "the handler ran {$handled} time(s) before cron";
     }

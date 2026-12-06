@@ -51,7 +51,7 @@ const FLASH_MESSAGE = "Flash message delivered through the Moodle session.";
 /** HomeController::QUEUE_MESSAGE. */
 const QUEUE_MESSAGE = "Example command queued: cron runs it as an adhoc task.";
 /** Block texts: the metric_card label and the start of the markdown_panel body (lang string pagebody). */
-const METRIC_LABEL = "Moodle release";
+const METRIC_LABEL = "Plugin release";
 const MARKDOWN_TEXT = "This page is a PageContract built by middag-io/ui";
 /** HomeController::INVALID_MESSAGE and INVALID_ERRORS, as the kernel flashes them. */
 const INVALID_MESSAGE = "The render gate form is invalid.";
@@ -189,7 +189,7 @@ test.describe("plugin page as a logged-in user", () => {
   });
 
   test("form actions take POST only", async ({ page }) => {
-    for (const path of [FLASH_PATH, INVALID_PATH]) {
+    for (const path of [FLASH_PATH, INVALID_PATH, QUEUE_PATH]) {
       const response = await page.request.get(path, { maxRedirects: 0 });
       expect(response.status(), `GET ${path}`).toBe(405);
       expect(response.headers()["allow"], `Allow of ${path}`).toBe("POST");
@@ -198,7 +198,8 @@ test.describe("plugin page as a logged-in user", () => {
 
   test("CSRF: a POST without the token is refused with 403 csrf_token_mismatch", async ({ page }) => {
     await page.goto(PAGE_PATH);
-    for (const path of [FLASH_PATH, INVALID_PATH]) {
+    // A refused POST to the queue route queues nothing: the cron check still expects one task.
+    for (const path of [FLASH_PATH, INVALID_PATH, QUEUE_PATH]) {
       await expectCsrfRefusal(await postAction(page, path, { Accept: "application/json" }));
       await expectCsrfRefusal(await postAction(page, path, { Accept: "application/json", "X-CSRF-Token": "not-the-sesskey" }));
     }

@@ -54,11 +54,11 @@ final class ApiController extends AbstractApiController {
      */
     #[Route('/status', name: 'status', methods: ['GET'])]
     public function status(): JsonResponse {
-        global $CFG, $USER;
+        global $USER;
 
         return $this->jsonResponse(['data' => [
             'component' => Bootstrap::COMPONENT,
-            'moodle' => (string) $CFG->release,
+            'release' => Bootstrap::release(),
             'userid' => (int) $USER->id,
         ]]);
     }

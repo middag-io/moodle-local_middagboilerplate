@@ -17,6 +17,7 @@
 namespace local_middagboilerplate\app;
 
 use local_middagboilerplate\example\ExampleCommand;
+use Middag\Framework\Bus\Context\UserContextStamp;
 use Middag\Framework\Exception\MiddagValidationException;
 use Middag\Framework\Http\Attribute\Auth;
 use Middag\Framework\Http\Inertia\InertiaResponse;
@@ -45,6 +46,7 @@ use Symfony\Component\Routing\Attribute\Route;
  * errors and redirects back (303 to the referer): the next render carries a
  * non-empty `errors` prop. `queue` dispatches the example command, which the
  * composition root routes to the queue: cron runs it later as an adhoc task.
+ * Queuing work is a write, so `queue` also needs `local/middagboilerplate:manage`.
  *
  * The actions change state, so they take POST only. The framework's access
  * gate checks the CSRF token (the Moodle sesskey) of every request that is not
@@ -151,14 +153,31 @@ final class HomeController extends AbstractController {
      *
      * @return Response
      */
+    #[Auth(login: true, capabilities: ['local/middagboilerplate:manage'])]
     #[Route('/queue', name: 'queue', methods: ['POST'])]
     public function queue(): Response {
         $this->handle();
 
-        $this->bus->dispatch(new ExampleCommand(self::QUEUE_NOTE));
+        $this->bus->dispatch(new ExampleCommand(self::QUEUE_NOTE), self::queue_stamps());
         $this->flash('success', self::QUEUE_MESSAGE);
 
         return $this->inertiaRedirect(self::ROUTE_INDEX);
+    }
+
+    /**
+     * The stamps of a queued command: the user it is sent for.
+     *
+     * Without it the adhoc task has no owner: cron runs it as the admin, and
+     * a row the worker moves to the failure table belongs to no user, so the
+     * privacy provider cannot find or delete it. With it the task runs as
+     * this user and the failed row stays theirs.
+     *
+     * @return UserContextStamp[]
+     */
+    public static function queue_stamps(): array {
+        global $USER;
+
+        return [new UserContextStamp((int) $USER->id)];
     }
 
     /**
@@ -168,15 +187,13 @@ final class HomeController extends AbstractController {
      * @return PageContract
      */
     private function contract(string $title): PageContract {
-        global $CFG;
-
         return PageBuilder::page('boilerplate.home')
             ->shell('basic')
             ->layout('stack')
             ->title($title)
             ->subtitle(get_string('pagesubtitle', 'local_middagboilerplate'))
             ->region('content', [
-                BlockBuilder::metricCard('moodle', (string) $CFG->release, 'Moodle release', icon: 'server'),
+                BlockBuilder::metricCard('release', Bootstrap::release(), 'Plugin release', icon: 'server'),
                 BlockBuilder::markdownPanel('about', get_string('pagebody', 'local_middagboilerplate')),
                 $this->actions(),
             ])

@@ -85,6 +85,7 @@ final class Bootstrap {
     /** Domain capability keys the page shares in `auth.capabilities`, mapped to the Moodle capabilities of db/access.php. */
     public const CAPABILITIES = [
         'local/middagboilerplate:view' => 'local/middagboilerplate:view',
+        'local/middagboilerplate:manage' => 'local/middagboilerplate:manage',
     ];
 
     /** Controllers whose #[Route] attributes are loaded into the router. */
@@ -215,6 +216,16 @@ final class Bootstrap {
         KernelPasses::register($builder, $facades);
 
         return $builder;
+    }
+
+    /**
+     * The plugin's release, as version.php declares it; shown instead of
+     * Moodle's own release, which the site does not hand to every user.
+     *
+     * @return string
+     */
+    public static function release(): string {
+        return (string) (\core_plugin_manager::instance()->get_plugin_info(self::COMPONENT)?->release ?? '');
     }
 
     /**

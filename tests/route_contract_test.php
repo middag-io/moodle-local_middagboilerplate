@@ -17,6 +17,7 @@
 namespace local_middagboilerplate;
 
 use local_middagboilerplate\app\Bootstrap;
+use local_middagboilerplate\app\HomeController;
 use local_middagboilerplate\app\Kernel;
 use Middag\Framework\Http\Security\AccessRequirementReader;
 use Middag\Framework\Http\Security\RouteAccessReport;
@@ -136,7 +137,13 @@ final class route_contract_test extends \advanced_testcase {
             $this->assertFalse($row->dependsOnTheDefault(), "{$row->name} relies on the access default");
             $this->assertSame('declared', $row->source, $row->name);
             $this->assertSame('login+capability', $row->access, $row->name);
-            $this->assertSame(array_keys(Bootstrap::CAPABILITIES), $row->capabilities, $row->name);
+            $this->assertContains('local/middagboilerplate:view', array_keys(Bootstrap::CAPABILITIES));
+            if ($row->name === HomeController::ROUTE_QUEUE) {
+                // Queuing work is a write: the read capability is not enough.
+                $this->assertContains('local/middagboilerplate:manage', $row->capabilities, $row->name);
+            } else {
+                $this->assertSame(['local/middagboilerplate:view'], $row->capabilities, $row->name);
+            }
         }
     }
 

@@ -18,6 +18,7 @@
 namespace local_middagboilerplate;
 
 use local_middagboilerplate\app\Bootstrap;
+use local_middagboilerplate\app\HomeController;
 use local_middagboilerplate\app\Kernel;
 use local_middagboilerplate\example\ExampleCommand;
 use local_middagboilerplate\example\ExampleCommandHandler;
@@ -64,10 +65,17 @@ final class example_test extends \advanced_testcase {
     }
 
     public function test_queued_command_runs_once_through_the_adhoc_task(): void {
-        Kernel::get('messenger.bus.default')->dispatch(new ExampleCommand('from the test'));
+        global $DB;
+        $user = $this->getDataGenerator()->create_user();
+        $this->setUser($user);
+        Kernel::get('messenger.bus.default')->dispatch(new ExampleCommand('from the test'), HomeController::queue_stamps());
 
-        // Queued, not handled: the bus routed the command to the adhoc transport.
+        // Queued, not handled: the bus routed the command to the adhoc transport,
+        // as a task owned by the user who queued it.
         $this->assertCount(1, \core\task\manager::get_adhoc_tasks(example_queue_task::class));
+        $this->assertSame([(int) $user->id], array_map('intval', $DB->get_fieldset_select(
+            'task_adhoc', 'userid', 'classname = ?', ['\\' . example_queue_task::class],
+        )));
         $this->assertSame(0, (int) get_config(Bootstrap::COMPONENT, ExampleCommandHandler::COUNT));
 
         $this->runAdhocTasks(example_queue_task::class);

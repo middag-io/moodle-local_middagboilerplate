@@ -21,12 +21,15 @@
  * POST /local/middagboilerplate/ajax.php/api/echo    -> route "boilerplate_api_echo"
  *
  * The routes belong to an AbstractApiController, so every answer, a refusal
- * included, is JSON.
+ * included, is JSON. Like index.php, this entry point hands the request to
+ * the product kernel, whose router holds every route of the plugin.
  *
  * @package    local_middagboilerplate
  * @copyright  2026 MIDDAG <https://www.middag.com.br>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
+define('AJAX_SCRIPT', true);
 
 // phpcs:ignore moodle.Files.RequireLogin.Missing -- access is declared on the routes and checked by the library's authenticator.
 require_once(__DIR__ . '/../../config.php');

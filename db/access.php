@@ -17,8 +17,9 @@
 /**
  * Capabilities of local_middagboilerplate.
  *
- * The plugin declares only what it uses: `:view` gates the page and its
- * navigation, and it is the one key the `auth.capabilities` shared prop lists.
+ * The plugin declares only what it uses: `:view` gates the page, its
+ * navigation and the API; `:manage` is the example write capability that the
+ * queue action needs. Both are keys of the `auth.capabilities` shared prop.
  *
  * @package    local_middagboilerplate
  * @copyright  2026 MIDDAG <https://www.middag.com.br>
@@ -33,6 +34,14 @@ $capabilities = [
         'contextlevel' => CONTEXT_SYSTEM,
         'archetypes' => [
             'user' => CAP_ALLOW,
+        ],
+    ],
+    'local/middagboilerplate:manage' => [
+        'riskbitmask' => RISK_SPAM | RISK_DATALOSS,
+        'captype' => 'write',
+        'contextlevel' => CONTEXT_SYSTEM,
+        'archetypes' => [
+            'manager' => CAP_ALLOW,
         ],
     ],
 ];

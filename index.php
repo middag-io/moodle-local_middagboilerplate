@@ -20,6 +20,11 @@
  * GET  /local/middagboilerplate/index.php          -> route "boilerplate_index"
  * POST /local/middagboilerplate/index.php/flash    -> route "boilerplate_flash"
  * POST /local/middagboilerplate/index.php/invalid  -> route "boilerplate_invalid"
+ * POST /local/middagboilerplate/index.php/queue    -> route "boilerplate_queue"
+ *
+ * index.php and ajax.php hand the request to the same kernel and router, so
+ * either entry point answers every route; links and redirects are generated
+ * under the entry point of the request.
  *
  * @package    local_middagboilerplate
  * @copyright  2026 MIDDAG <https://www.middag.com.br>

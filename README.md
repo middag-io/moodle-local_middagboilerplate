@@ -101,17 +101,17 @@ All packages are public on Packagist and npm. No private Composer auth is needed
 
 | Piece | File | Role |
 |-------|------|------|
-| Front controller | `index.php` | `config.php`, then `Kernel::handle()`; no `require_login()`: access is declared on the routes |
+| Front controllers | `index.php`, `ajax.php` | `config.php`, then `Kernel::handle()`; both reach every route of the plugin's router; no `require_login()`: access is declared on the routes |
 | Product kernel | `classes/app/Kernel.php` | `final class Kernel extends Middag\Moodle\Runtime\Kernel`: names the component, `ProductFacade`, `ProductModel` and `Bootstrap::build(...)`; the first static call boots it |
 | Slot classes | `classes/app/ProductFacade.php`, `ProductHookFacade.php`, `ProductModel.php` | The product's own facade slot, the framework hook facade in that slot, and the Model base with `OwnsModelSlot` |
 | Composition root | `classes/app/Bootstrap.php` | `build()`: on a warm boot the container `MoodleContainerCache` dumped; on a cold one `FrameworkDefaults`, `MoodleBootstrap` with the failure table, the Inertia configuration (mount id), `cache.app` over the plugin's MUC area, service discovery over `classes/`, `KernelPasses` last, compile and dump. `exportToMoodleDi()` is the `di_configuration` callback of `db/hooks.php` and boots nothing |
-| Controller | `classes/app/HomeController.php` | `#[Auth(login: true)]` and the name prefix `boilerplate_` on the class. `index` (GET `/`) returns `inertia('Page', ['contract' => PageContract])`; `flash` (POST `/flash`) leaves a flash message and answers 303; `invalid` (POST `/invalid`) fails validation, so the kernel flashes field errors and redirects back to the referer; `queue` (POST `/queue`) dispatches the example command to the queue |
+| Controller | `classes/app/HomeController.php` | `#[Auth(login: true)]` and the name prefix `boilerplate_` on the class. `index` (GET `/`) returns `inertia('Page', ['contract' => PageContract])`; `flash` (POST `/flash`) leaves a flash message and answers 303; `invalid` (POST `/invalid`) fails validation, so the kernel flashes field errors and redirects back to the referer; `queue` (POST `/queue`, also `:manage`) dispatches the example command to the queue, stamped with the current user |
 | API | `ajax.php`, `classes/app/ApiController.php` | `AbstractApiController`: GET `/api/status` and POST `/api/echo` (`#[MapRequestPayload]`), JSON only |
 | Status check without vendor/ | `lib.php`, `classes/check/dependencies.php` | Without `composer install`, lib.php loads no autoloader and the status check says what to run; the site keeps working |
 | Navigation | `classes/app/NavigationRegistry.php` | Small implementation of the ui `NavigationRegistryInterface` that builds the `NavigationTree` |
 | Session and flash | `middag-io/moodle` | The library's session over Moodle's, with this plugin's own bag keys; the plugin ships no session class |
 | Status check | `lib.php` | `local_middagboilerplate_status_checks()` returns the library version check of `Kernel` |
-| Capabilities | `db/access.php` | `local/middagboilerplate:view` only: it gates the page and is the one key `auth.capabilities` lists |
+| Capabilities | `db/access.php` | `local/middagboilerplate:view` gates the page and the API; `local/middagboilerplate:manage` (write) is the example capability the queue action needs |
 | Cache and tables | `db/caches.php`, `db/install.xml` | The MUC area behind `cache.app`; the widget table and the Messenger failure table |
 | AMD entry | `amd/src/inertia_app.js`, `amd/build/inertia_app.min.js` | Called by the adapter on every Inertia page; loads `dist/app.js` and `dist/app.css` |
 | React entry | `ui/src/main.tsx` | `createInertiaApp` + `ContractPage`, with the shell, layout and blocks the page uses |
@@ -146,15 +146,18 @@ MOODLE_URL=http://127.0.0.1:8000 MOODLE_ADMIN_USER=admin MOODLE_ADMIN_PASS='...'
 
 What it checks, on Moodle 4.5 (PHP 8.3) and 5.3 (PHP 8.4) with PostgreSQL:
 
-- the plugin installs, and its table from `db/install.xml` exists;
+- the plugin installs, and its tables from `db/install.xml` exist;
+- the form actions take POST only and refuse a missing or wrong CSRF token with 403 `csrf_token_mismatch`;
+- the API answers 401, 403 and 200 in the envelope, and validates a POST body;
+- a real adhoc cron run executes the queued example command once;
 - the PHPUnit suite passes (see "Tests");
 - the shared props and the `PageContract` validate against the JSON schemas
   shipped in `vendor/middag-io/ui/schema`, on the first (HTML) visit, on an
-  Inertia (JSON) visit, after a flash redirect and after a validation redirect;
+  Inertia (JSON) visit, after a flash POST and after a validation POST;
 - the non-empty `errors` prop that the kernel flashes after a validation
   failure validates against `$defs/FormErrors`;
 - the ui schemas and `@middag-io/react` declare the same `x-contract-version`;
-- React renders the title, navigation and both blocks, with no "Invalid page
+- React renders the title, navigation and the blocks, with no "Invalid page
   contract." panel, no `role="alert"` panel (unknown shell, layout or block, or
   a block that failed), no uncaught page error and no `console.error`;
 - no PHP error from the plugin or the middag-io libraries is logged.
