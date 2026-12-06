@@ -38,9 +38,9 @@ final class oss_purity_test extends \advanced_testcase {
 
     /** The only facade and Model classes the starter ships. */
     private const SLOT_CLASSES = [
-        app\ProductFacade::class,
-        app\ProductHookFacade::class,
-        app\ProductModel::class,
+        app\PluginFacade::class,
+        app\PluginHookFacade::class,
+        app\PluginModel::class,
     ];
 
     public function test_composer_json_and_lock_list_only_public_middag_packages(): void {

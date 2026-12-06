@@ -101,7 +101,7 @@ final class Bootstrap {
      */
     public const DISCOVERY_EXCLUDE = [
         ...ServiceDiscovery::DEFAULT_EXCLUDE,
-        'app/{Kernel,Bootstrap,ProductFacade,ProductHookFacade,ProductModel,NavigationRegistry}.php',
+        'app/{Kernel,Bootstrap,PluginFacade,PluginHookFacade,PluginModel,NavigationRegistry}.php',
         'schema',
         'check',
         'privacy',
@@ -183,7 +183,7 @@ final class Bootstrap {
             failureTransport: MoodleFailureTransport::NAME,
             routing: [ExampleCommand::class => [self::QUEUE]],
         ));
-        $facades = FrameworkDefaults::register($builder, [ProductHookFacade::class], false);
+        $facades = FrameworkDefaults::register($builder, [PluginHookFacade::class], false);
         $builder->register(MoodleCapabilityMap::class, MoodleCapabilityMap::class)->setArguments([self::CAPABILITIES]);
         $bootstrap = new MoodleBootstrap(self::COMPONENT, failureTable: self::FAILURE_TABLE);
         $bootstrap->configure($builder);

@@ -49,7 +49,7 @@ final class Kernel extends \Middag\Moodle\Runtime\Kernel {
      * @return string
      */
     protected static function facadeBase(): string {
-        return ProductFacade::class;
+        return PluginFacade::class;
     }
 
     /**
@@ -58,7 +58,7 @@ final class Kernel extends \Middag\Moodle\Runtime\Kernel {
      * @return string
      */
     protected static function modelBase(): string {
-        return ProductModel::class;
+        return PluginModel::class;
     }
 
     /**

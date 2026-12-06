@@ -16,22 +16,22 @@
 
 namespace local_middagboilerplate\app;
 
-use Middag\Framework\Kernel\Facade\AbstractFacade;
+use Middag\Framework\Kernel\Facade\HookFacade;
 
 /**
- * Facade base of the product: its facades resolve through this slot only.
+ * The framework's hook facade, in the product's own facade slot.
  *
  * @package    local_middagboilerplate
  * @copyright  2026 MIDDAG <https://www.middag.com.br>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-abstract class ProductFacade extends AbstractFacade {
+final class PluginHookFacade extends HookFacade {
     /**
-     * The slot this product's facades share.
+     * The product's facade slot.
      *
      * @return string
      */
     protected static function facadeSlot(): string {
-        return self::class;
+        return PluginFacade::class;
     }
 }

@@ -16,22 +16,16 @@
 
 namespace local_middagboilerplate\app;
 
-use Middag\Framework\Kernel\Facade\HookFacade;
+use Middag\Framework\Persistence\Model;
+use Middag\Framework\Persistence\OwnsModelSlot;
 
 /**
- * The framework's hook facade, in the product's own facade slot.
+ * Model base of the product: its models read the product's own connection.
  *
  * @package    local_middagboilerplate
  * @copyright  2026 MIDDAG <https://www.middag.com.br>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-final class ProductHookFacade extends HookFacade {
-    /**
-     * The product's facade slot.
-     *
-     * @return string
-     */
-    protected static function facadeSlot(): string {
-        return ProductFacade::class;
-    }
+abstract class PluginModel extends Model {
+    use OwnsModelSlot;
 }

@@ -19,9 +19,9 @@ namespace local_middagboilerplate;
 use local_middagboilerplate\app\Bootstrap;
 use local_middagboilerplate\app\HomeController;
 use local_middagboilerplate\app\Kernel;
-use local_middagboilerplate\app\ProductFacade;
-use local_middagboilerplate\app\ProductHookFacade;
-use local_middagboilerplate\app\ProductModel;
+use local_middagboilerplate\app\PluginFacade;
+use local_middagboilerplate\app\PluginHookFacade;
+use local_middagboilerplate\app\PluginModel;
 use local_middagboilerplate\fixtures\second_facade;
 use local_middagboilerplate\fixtures\second_hook_facade;
 use local_middagboilerplate\fixtures\second_kernel;
@@ -40,7 +40,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 defined('MOODLE_INTERNAL') || die();
 
-require_once(__DIR__ . '/fixtures/second_product.php');
+require_once(__DIR__ . '/fixtures/second_plugin.php');
 
 /**
  * The product kernel and the composition root follow the library's boot contract.
@@ -76,9 +76,9 @@ final class bootstrap_test extends \advanced_testcase {
         $this->assertSame($container, Kernel::container());
         $this->assertSame(Kernel::get(HookManagerInterface::class), Kernel::get(HookManagerInterface::class));
         $this->assertSame(Bootstrap::COMPONENT, Kernel::component()->componentName());
-        $this->assertSame(ProductFacade::class, \Middag\Framework\Kernel\Facade\AbstractFacade::slotOf(ProductHookFacade::class));
-        $this->assertSame($container->get(HookManagerInterface::class), ProductHookFacade::getFacadeRoot());
-        $this->assertNotNull(ProductModel::getConnectionResolver());
+        $this->assertSame(PluginFacade::class, \Middag\Framework\Kernel\Facade\AbstractFacade::slotOf(PluginHookFacade::class));
+        $this->assertSame($container->get(HookManagerInterface::class), PluginHookFacade::getFacadeRoot());
+        $this->assertNotNull(PluginModel::getConnectionResolver());
     }
 
     public function test_kernel_slot_per_product(): void {
@@ -265,21 +265,21 @@ final class bootstrap_test extends \advanced_testcase {
         $this->assertFileExists($cache->path());
     }
 
-    public function test_a_second_product_does_not_share_slots(): void {
+    public function test_a_second_plugin_does_not_share_slots(): void {
         Kernel::init();
         $container = Kernel::container();
-        $hooks = ProductHookFacade::getFacadeRoot();
-        $resolver = ProductModel::getConnectionResolver();
+        $hooks = PluginHookFacade::getFacadeRoot();
+        $resolver = PluginModel::getConnectionResolver();
 
         second_kernel::init();
 
         $this->assertNotSame($container, second_kernel::container());
         $this->assertSame($container, Kernel::container());
-        $this->assertSame($hooks, ProductHookFacade::getFacadeRoot());
-        $this->assertSame($resolver, ProductModel::getConnectionResolver());
+        $this->assertSame($hooks, PluginHookFacade::getFacadeRoot());
+        $this->assertSame($resolver, PluginModel::getConnectionResolver());
         $this->assertSame(second_kernel::container()->get(HookManagerInterface::class), second_hook_facade::getFacadeRoot());
         $this->assertNotSame($hooks, second_hook_facade::getFacadeRoot());
-        $this->assertNotSame(ProductFacade::class, \Middag\Framework\Kernel\Facade\AbstractFacade::slotOf(second_hook_facade::class));
+        $this->assertNotSame(PluginFacade::class, \Middag\Framework\Kernel\Facade\AbstractFacade::slotOf(second_hook_facade::class));
         $this->assertNotNull(second_model::getConnectionResolver());
         $this->assertTrue(class_exists(second_facade::class));
     }
