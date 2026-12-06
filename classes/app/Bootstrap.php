@@ -57,7 +57,7 @@ use Symfony\Component\Routing\RouteCollection;
  * Composition root of the plugin on top of the OSS stack only.
  *
  * The library ships no composition root: this class is the plugin's own. The
- * product {@see Kernel} names {@see self::build()} as its builder and calls it
+ * plugin {@see Kernel} names {@see self::build()} as its builder and calls it
  * once, on the first boot of a request. On a warm boot the container comes
  * from the dump that MoodleContainerCache wrote under Moodle's local cache
  * directory; on a cold boot it is built, compiled and dumped.

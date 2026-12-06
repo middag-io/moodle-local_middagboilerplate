@@ -22,10 +22,10 @@ require_once(__DIR__ . '/../../vendor/autoload.php');
 use Closure;
 
 /**
- * The product kernel of the plugin.
+ * The plugin's own kernel.
  *
  * Every entry point (index.php, lib.php callbacks) calls a static method of
- * this class. The base kernel keeps one instance per product class, so the
+ * this class. The base kernel keeps one instance per plugin class, so the
  * first call boots it and every later call reaches the same instance, with its
  * own container, facade slot and Model slot.
  *
@@ -44,7 +44,7 @@ final class Kernel extends \Middag\Moodle\Runtime\Kernel {
     }
 
     /**
-     * The product's facade base, which declares its own slot.
+     * The plugin's facade base, which declares its own slot.
      *
      * @return string
      */
@@ -53,7 +53,7 @@ final class Kernel extends \Middag\Moodle\Runtime\Kernel {
     }
 
     /**
-     * The product's Model base, which owns its Model slot.
+     * The plugin's Model base, which owns its Model slot.
      *
      * @return string
      */

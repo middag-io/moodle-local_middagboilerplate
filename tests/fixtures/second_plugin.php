@@ -15,9 +15,9 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * A second product in the same process, for the slot isolation test.
+ * A second plugin in the same process, for the slot isolation test.
  *
- * It names the same Moodle component (a product needs one on disk) but is
+ * It names the same Moodle component (a plugin needs one on disk) but is
  * its own Kernel class with its own facade base, hook facade and Model base,
  * so the base kernel gives it its own instance, container and slots.
  *
@@ -39,11 +39,11 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\Routing\RouteCollection;
 
 /**
- * Facade base of the second product.
+ * Facade base of the second plugin.
  */
 abstract class second_facade extends AbstractFacade {
     /**
-     * The second product's slot.
+     * The second plugin's slot.
      *
      * @return string
      */
@@ -53,11 +53,11 @@ abstract class second_facade extends AbstractFacade {
 }
 
 /**
- * Hook facade in the second product's slot.
+ * Hook facade in the second plugin's slot.
  */
 final class second_hook_facade extends HookFacade {
     /**
-     * The second product's slot.
+     * The second plugin's slot.
      *
      * @return string
      */
@@ -67,14 +67,14 @@ final class second_hook_facade extends HookFacade {
 }
 
 /**
- * Model base of the second product.
+ * Model base of the second plugin.
  */
 abstract class second_model extends Model {
     use OwnsModelSlot;
 }
 
 /**
- * Kernel of the second product: a fresh compile of the same root, never dumped.
+ * Kernel of the second plugin: a fresh compile of the same root, never dumped.
  */
 final class second_kernel extends \Middag\Moodle\Runtime\Kernel {
     /**

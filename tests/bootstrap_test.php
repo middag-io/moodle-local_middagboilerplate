@@ -43,7 +43,7 @@ defined('MOODLE_INTERNAL') || die();
 require_once(__DIR__ . '/fixtures/second_plugin.php');
 
 /**
- * The product kernel and the composition root follow the library's boot contract.
+ * The plugin kernel and the composition root follow the library's boot contract.
  *
  * @package    local_middagboilerplate
  * @copyright  2026 MIDDAG <https://www.middag.com.br>
@@ -81,13 +81,13 @@ final class bootstrap_test extends \advanced_testcase {
         $this->assertNotNull(PluginModel::getConnectionResolver());
     }
 
-    public function test_kernel_slot_per_product(): void {
+    public function test_kernel_slot_per_plugin(): void {
         Kernel::init();
         second_kernel::init();
 
         $this->assertNotSame(Kernel::container(), second_kernel::container());
 
-        // A static entry on the library's base class reaches no product.
+        // A static entry on the library's base class reaches no plugin.
         $this->expectException(\LogicException::class);
         \Middag\Moodle\Runtime\Kernel::container();
     }

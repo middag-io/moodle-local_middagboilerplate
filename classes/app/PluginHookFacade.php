@@ -19,7 +19,7 @@ namespace local_middagboilerplate\app;
 use Middag\Framework\Kernel\Facade\HookFacade;
 
 /**
- * The framework's hook facade, in the product's own facade slot.
+ * The framework's hook facade, in the plugin's own facade slot.
  *
  * @package    local_middagboilerplate
  * @copyright  2026 MIDDAG <https://www.middag.com.br>
@@ -27,7 +27,7 @@ use Middag\Framework\Kernel\Facade\HookFacade;
  */
 final class PluginHookFacade extends HookFacade {
     /**
-     * The product's facade slot.
+     * The plugin's facade slot.
      *
      * @return string
      */

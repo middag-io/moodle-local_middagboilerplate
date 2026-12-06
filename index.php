@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Front controller: every page of the plugin is routed by the product kernel.
+ * Front controller: every page of the plugin is routed by its kernel.
  *
  * GET  /local/middagboilerplate/index.php          -> route "boilerplate_index"
  * POST /local/middagboilerplate/index.php/flash    -> route "boilerplate_flash"

@@ -19,7 +19,7 @@ namespace local_middagboilerplate\app;
 use Middag\Framework\Kernel\Facade\AbstractFacade;
 
 /**
- * Facade base of the product: its facades resolve through this slot only.
+ * Facade base of the plugin: its facades resolve through this slot only.
  *
  * @package    local_middagboilerplate
  * @copyright  2026 MIDDAG <https://www.middag.com.br>
@@ -27,7 +27,7 @@ use Middag\Framework\Kernel\Facade\AbstractFacade;
  */
 abstract class PluginFacade extends AbstractFacade {
     /**
-     * The slot this product's facades share.
+     * The slot this plugin's facades share.
      *
      * @return string
      */

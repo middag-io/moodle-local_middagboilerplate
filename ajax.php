@@ -15,14 +15,14 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * API entry point: the JSON routes of the plugin, routed by the product kernel.
+ * API entry point: the JSON routes of the plugin, routed by its kernel.
  *
  * GET  /local/middagboilerplate/ajax.php/api/status  -> route "boilerplate_api_status"
  * POST /local/middagboilerplate/ajax.php/api/echo    -> route "boilerplate_api_echo"
  *
  * The routes belong to an AbstractApiController, so every answer, a refusal
  * included, is JSON. Like index.php, this entry point hands the request to
- * the product kernel, whose router holds every route of the plugin.
+ * its kernel, whose router holds every route of the plugin.
  *
  * @package    local_middagboilerplate
  * @copyright  2026 MIDDAG <https://www.middag.com.br>

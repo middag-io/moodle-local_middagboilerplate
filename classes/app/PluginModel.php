@@ -20,7 +20,7 @@ use Middag\Framework\Persistence\Model;
 use Middag\Framework\Persistence\OwnsModelSlot;
 
 /**
- * Model base of the product: its models read the product's own connection.
+ * Model base of the plugin: its models read its own connection.
  *
  * @package    local_middagboilerplate
  * @copyright  2026 MIDDAG <https://www.middag.com.br>
