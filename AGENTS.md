@@ -23,7 +23,7 @@ Docs and commits in EN (public repo).
 
 ## Layout
 
-- `index.php` front controller; `classes/app/` product kernel (`Kernel`), slot classes (`ProductFacade`, `ProductHookFacade`, `ProductModel`), composition root (`Bootstrap`), controller, navigation registry; `db/access.php` capabilities, `db/hooks.php` DI callback, `db/caches.php` MUC area; `tests/` PHPUnit suite (needs Moodle).
+- `index.php` front controller, `ajax.php` API entry; `bin/init.php` create-project initializer; `classes/example/` and `classes/task/` minimal examples; `classes/privacy/` provider; `classes/app/` product kernel (`Kernel`), slot classes (`ProductFacade`, `ProductHookFacade`, `ProductModel`), composition root (`Bootstrap`), controller, navigation registry; `db/access.php` capabilities, `db/hooks.php` DI callback, `db/caches.php` MUC area; `tests/` PHPUnit suite (needs Moodle).
 - `amd/` thin AMD entry the adapter calls (`local_middagboilerplate/inertia_app`); it loads the Vite build in `dist/` (gitignored).
 - `ui/` React entry (Vite); `e2e/` Playwright render gate.
 - Version floors live in one place each: `composer.json` (PHP packages: `middag-io/framework ^2.0.0-rc.12`, `middag-io/moodle ^2.0.0-rc.14`, `middag-io/ui ^2.0.0-rc.8`, with `minimum-stability: RC` and `prefer-stable: true`) and `ui/package.json` (`@middag-io/react`, exact pin).
@@ -56,3 +56,5 @@ Green before delivering:
 5. `auth.capabilities` lists only the keys of `Bootstrap::CAPABILITIES`; declare in `db/access.php` every capability the plugin uses, and nothing else.
 6. Do not import the proprietary core or product code: the gate exists to prove the OSS stack alone.
 7. No `require_login()` in plugin code: routes declare access with `#[Auth]` and the library's authenticator checks it.
+8. Routes that change state take POST; the gate checks CSRF by default. Never add `#[Csrf(disabled: true)]` to a session route.
+9. `bin/init.php` rewrites every `middagboilerplate` token: a new file that names the plugin must use the same spelling.

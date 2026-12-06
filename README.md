@@ -18,6 +18,57 @@ with no proprietary code:
 
 Nothing product-specific, no proprietary references.
 
+## Quickstart
+
+Three steps, with public packages only (no private Composer auth, no
+generator tools):
+
+```bash
+# 1. Create the plugin; bin/init.php asks for its component and name
+composer create-project middag-io/moodle-local_middagboilerplate myplugin
+# 2. Build the React entry
+cd myplugin/ui && npm ci && npm run build && cd ../..
+# 3. Put it under local/<name> of a Moodle 4.5 to 5.3 site and upgrade
+mv myplugin /path/to/moodle/local/myplugin && php /path/to/moodle/admin/cli/upgrade.php
+```
+
+`composer create-project` runs `bin/init.php` (`post-create-project-cmd`). It
+rewrites the component (`local_middagboilerplate` to `local_<name>`), the
+directory, the capability prefix, the Composer package and the display name,
+renames the language file, starts `version.php` and `CHANGELOG.md` at 0.1.0,
+and deletes itself. On a clone, run `composer init-plugin`; without a terminal
+and without options it changes nothing. Non-interactive:
+`php bin/init.php --component=local_myplugin --name="My plugin" --package=acme/moodle-local_myplugin`.
+
+## Examples: keep or delete
+
+Each example is minimal and carries no domain. Delete what the plugin does not need.
+
+| Example | Files | Delete with |
+|---|---|---|
+| Form actions by POST with CSRF | `HomeController::leaveFlash()`, `invalid()`, `queue()` | their routes and the `actions()` block |
+| JSON API (`ajax.php`) with `#[MapRequestPayload]` | `ajax.php`, `classes/app/ApiController.php`, `classes/example/EchoRequest.php` | the entry in `Bootstrap::CONTROLLERS` |
+| Queued command (`#[AsMessageHandler]`, adhoc task) | `classes/example/ExampleCommand*.php`, `classes/task/example_queue_task.php` | the transport and routing in `Bootstrap::definitions()` |
+| Recurring command (`#[RecurringCommand]`) | `classes/example/ExampleRecurringCommand*.php`, `classes/task/example_recurring_task.php`, `db/tasks.php` | |
+| Event listener (`#[AsEventListener]`, `Kernel::dispatch()`) | `classes/example/ExampleEvent*.php` | the exclusion in `Bootstrap::DISCOVERY_EXCLUDE` |
+| Privacy provider | `classes/privacy/` | keep while the failure table exists |
+| MUC area and hooks | `db/caches.php`, `db/hooks.php` | keep: the container and the DI export use them |
+
+The CSRF check needs no attribute: the framework's access gate checks the
+Moodle sesskey on every request that is not GET, HEAD or OPTIONS, from the
+`X-CSRF-Token` or `X-XSRF-TOKEN` header or a `sesskey`/`_token` field, and
+refuses with 403 `csrf_token_mismatch`. Inertia sends the `XSRF-TOKEN` cookie
+the library sets back as `X-XSRF-TOKEN`.
+
+## Coexistence
+
+Do not install a copy beside the boilerplate under the same component: run
+the initializer first. Several plugins built on the middag-io libraries can run
+on one site, each with its own kernel, as long as they use the same versions
+of the libraries (`MoodleLibraryVersionCheck` reports a mismatch on the system
+status report). The boilerplate is a starter and a CI gate, not a plugin to run
+in production as is.
+
 ## Who it is for
 
 - **Plugin developers** who want a minimal, working starting point for a
@@ -54,7 +105,9 @@ All packages are public on Packagist and npm. No private Composer auth is needed
 | Product kernel | `classes/app/Kernel.php` | `final class Kernel extends Middag\Moodle\Runtime\Kernel`: names the component, `ProductFacade`, `ProductModel` and `Bootstrap::build(...)`; the first static call boots it |
 | Slot classes | `classes/app/ProductFacade.php`, `ProductHookFacade.php`, `ProductModel.php` | The product's own facade slot, the framework hook facade in that slot, and the Model base with `OwnsModelSlot` |
 | Composition root | `classes/app/Bootstrap.php` | `build()`: on a warm boot the container `MoodleContainerCache` dumped; on a cold one `FrameworkDefaults`, `MoodleBootstrap` with the failure table, the Inertia configuration (mount id), `cache.app` over the plugin's MUC area, service discovery over `classes/`, `KernelPasses` last, compile and dump. `exportToMoodleDi()` is the `di_configuration` callback of `db/hooks.php` and boots nothing |
-| Controller | `classes/app/HomeController.php` | `#[Auth(login: true)]` and the name prefix `boilerplate_` on the class. `index` (`/`) returns `inertia('Page', ['contract' => PageContract])`; `flash` (`/flash`) leaves a flash message in the session the library attached to the request and redirects back; `invalid` (`/invalid`) fails validation, so the kernel flashes field errors and redirects back to the referer |
+| Controller | `classes/app/HomeController.php` | `#[Auth(login: true)]` and the name prefix `boilerplate_` on the class. `index` (GET `/`) returns `inertia('Page', ['contract' => PageContract])`; `flash` (POST `/flash`) leaves a flash message and answers 303; `invalid` (POST `/invalid`) fails validation, so the kernel flashes field errors and redirects back to the referer; `queue` (POST `/queue`) dispatches the example command to the queue |
+| API | `ajax.php`, `classes/app/ApiController.php` | `AbstractApiController`: GET `/api/status` and POST `/api/echo` (`#[MapRequestPayload]`), JSON only |
+| Status check without vendor/ | `lib.php`, `classes/check/dependencies.php` | Without `composer install`, lib.php loads no autoloader and the status check says what to run; the site keeps working |
 | Navigation | `classes/app/NavigationRegistry.php` | Small implementation of the ui `NavigationRegistryInterface` that builds the `NavigationTree` |
 | Session and flash | `middag-io/moodle` | The library's session over Moodle's, with this plugin's own bag keys; the plugin ships no session class |
 | Status check | `lib.php` | `local_middagboilerplate_status_checks()` returns the library version check of `Kernel` |
@@ -168,7 +221,11 @@ vendor/bin/phpunit --testsuite local_middagboilerplate_testsuite
 | `tests/bootstrap_test.php` | The kernel and root shape: one instance per product, slots per product, the DI callback boots nothing, the status check, the build order, the warm and cold boot, `cache.app`, the failure table, the dump class, no `require_login()` |
 | `tests/route_contract_test.php` | Every `#[Route]` names its methods, names are unique, another method answers 405 with `Allow`, and every route declares its access (no route falls to the access default) |
 | `tests/schema_install_xml_test.php` | `#[Table]` classes equal `db/install.xml` |
-| `tests/oss_purity_test.php` | Only the public middag-io packages, namespaces and scripts |
+| `tests/oss_purity_test.php` | Only the public middag-io packages, namespaces (any letter case) and scripts |
+| `tests/example_test.php` | The listener receives `Kernel::dispatch()`, the queued command runs once through the adhoc task, `db/tasks.php` matches the catalog |
+| `tests/privacy/provider_test.php` | The failure table's rows are found, exported and deleted per user |
+| `tests/upgrade_test.php` | The upgrade from 0.2.0 creates the failure table |
+| `tests/init_test.php` | `bin/init.php` leaves no trace of the boilerplate's identity |
 
 CI runs the suite on Moodle 4.5 and 5.3 through `moodle-plugin-ci`, then twice
 more in random order. The "OSS purity" step (`.github/scripts/oss-purity.php`)
@@ -176,3 +233,13 @@ reads `composer.json` and `composer.lock` and fails on any `middag-io/*`
 package other than `middag-io/framework`, `middag-io/moodle` and
 `middag-io/ui`, and on a Composer script that runs a binary no locked package
 provides.
+
+## Contact and license
+
+- Open source questions: opensource@middag.io
+- Services around the stack: services@middag.io
+- Security reports: see [SECURITY.md](SECURITY.md)
+
+GPL-3.0-or-later (see `LICENSE`), as Moodle plugins are. The middag-io
+libraries it depends on carry their own licenses.
+
