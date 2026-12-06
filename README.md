@@ -99,6 +99,13 @@ All packages are public on Packagist and npm. No private Composer auth is needed
 
 ## How the page is wired
 
+> **The base kernel is `@experimental`.** `Kernel` extends
+> `Middag\Moodle\Runtime\Kernel`, which implements the framework's
+> `HostKernelInterface`. Both are `@experimental`: public and documented, but
+> their shape waits on a second independent host implementation, so they may
+> change incompatibly in a MINOR release (never in a PATCH). Keep the product
+> kernel thin, as here, so such a change lands in one small file.
+
 | Piece | File | Role |
 |-------|------|------|
 | Front controllers | `index.php`, `ajax.php` | `config.php`, then `Kernel::handle()`; both reach every route of the plugin's router; no `require_login()`: access is declared on the routes |
