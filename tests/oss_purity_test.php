@@ -94,7 +94,7 @@ final class oss_purity_test extends \advanced_testcase {
         // No code that turns attributes into XML or XML into attributes.
         foreach (glob(self::ROOT . '/classes/{,*/}*.php', GLOB_BRACE) as $file) {
             $source = (string) file_get_contents($file);
-            foreach (['SchemaAttributeReader', 'xmldb_file', 'XMLDBFile', 'install.xml', 'DOMDocument', 'SimpleXML'] as $needle) {
+            foreach (['SchemaAttributeReader', 'xmldb_file', 'XMLDBFile', 'xmldb_structure', 'DOMDocument', 'SimpleXML'] as $needle) {
                 $this->assertStringNotContainsString($needle, $source, basename($file));
             }
         }

@@ -129,12 +129,12 @@ final class bootstrap_test extends \advanced_testcase {
         $this->assertTrue($builder->isCompiled());
         $this->assertTrue($builder->has(FacadeSwapPass::REGISTRY_ID), 'KernelPasses::register() ran');
 
-        $body = $this->method_body(Bootstrap::class, 'compile');
+        $body = $this->method_body(Bootstrap::class, 'definitions');
+        $this->assertStringContainsString('self::definitions()', $this->method_body(Bootstrap::class, 'compile'));
+        $this->assertStringContainsString('->compile()', $this->method_body(Bootstrap::class, 'compile'));
         $passes = strpos($body, 'KernelPasses::register(');
-        $compile = strpos($body, '->compile()');
         $this->assertNotFalse($passes);
-        $this->assertNotFalse($compile);
-        $this->assertLessThan($compile, $passes);
+        $this->assertStringNotContainsString('->compile()', $body);
         foreach (['->register(', 'ServiceDiscovery::register(', 'FrameworkDefaults::register(', '->configure('] as $step) {
             $this->assertLessThan($passes, strrpos($body, $step), "{$step} comes before KernelPasses::register()");
         }
@@ -174,7 +174,8 @@ final class bootstrap_test extends \advanced_testcase {
     }
 
     public function test_cache_app_is_bound_over_component_and_area(): void {
-        $builder = Bootstrap::compile();
+        // Read before the compile, which removes a private service nothing uses yet.
+        $builder = Bootstrap::definitions();
 
         $definition = $builder->getDefinition('cache.app');
         $this->assertSame(MoodleMucAdapter::class, $definition->getClass());
@@ -189,7 +190,7 @@ final class bootstrap_test extends \advanced_testcase {
         $this->assertSame(Bootstrap::FAILURE_TABLE, Bootstrap::compile()->getParameter('middag.moodle.failure_table'));
         $this->assertStringContainsString(
             'new MoodleBootstrap(self::COMPONENT, failureTable: self::FAILURE_TABLE)',
-            $this->method_body(Bootstrap::class, 'compile'),
+            $this->method_body(Bootstrap::class, 'definitions'),
         );
 
         global $DB;

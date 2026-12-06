@@ -122,6 +122,19 @@ final class Bootstrap {
      * @return ContainerBuilder
      */
     public static function compile(): ContainerBuilder {
+        $builder = self::definitions();
+        $builder->compile();
+
+        return $builder;
+    }
+
+    /**
+     * The container definitions before the compile, in the build order of the
+     * library; the framework passes and the event dispatcher come last.
+     *
+     * @return ContainerBuilder
+     */
+    public static function definitions(): ContainerBuilder {
         $builder = new ContainerBuilder();
         $builder->setResourceTracking(MoodleContainerCache::debug());
 
@@ -157,8 +170,6 @@ final class Bootstrap {
 
         // 5. The framework passes and the event dispatcher, last before the compile.
         KernelPasses::register($builder, $facades);
-
-        $builder->compile();
 
         return $builder;
     }
