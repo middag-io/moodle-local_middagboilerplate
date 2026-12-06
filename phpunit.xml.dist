@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  PHPUnit configuration of local_middagboilerplate, for a plugin installed in
+  a Moodle checkout at local/middagboilerplate (Moodle 5.1+ keeps lib/ under
+  public/, which is where the plugin sits too). Moodle's own phpunit.xml,
+  built by admin/tool/phpunit/cli/init.php, runs the same suite as
+  local_middagboilerplate_testsuite.
+-->
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="../../lib/phpunit/phpunit.xsd"
+         bootstrap="../../lib/phpunit/bootstrap.php"
+         colors="true"
+         cacheResult="false">
+    <testsuites>
+        <testsuite name="local_middagboilerplate_testsuite">
+            <directory suffix="_test.php">tests</directory>
+        </testsuite>
+    </testsuites>
+</phpunit>
