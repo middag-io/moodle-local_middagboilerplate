@@ -45,7 +45,8 @@ final class init_test extends \advanced_testcase {
         $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS));
         foreach ($iterator as $file) {
             $source = (string) file_get_contents($file->getPathname());
-            if (stripos($source, 'middagboilerplate') !== false || str_contains($source, initializer::DISPLAY_NAME)) {
+            if (stripos($source, 'middagboilerplate') !== false || str_contains($source, initializer::DISPLAY_NAME)
+                    || stripos($source, '@middag.io') !== false) {
                 $leftovers[] = substr($file->getPathname(), strlen($dir) + 1);
             }
         }
@@ -54,6 +55,8 @@ final class init_test extends \advanced_testcase {
         $composer = json_decode((string) file_get_contents($dir . '/composer.json'), true);
         $this->assertSame('acme/moodle-local_acmewidgets', $composer['name']);
         $this->assertArrayNotHasKey('scripts', $composer);
+        $this->assertSame([['name' => 'Your name', 'email' => 'you@example.com']], $composer['authors']);
+        $this->assertStringContainsString('TODO', (string) file_get_contents($dir . '/SECURITY.md'));
         $this->assertSame(['middag-io/framework', 'middag-io/moodle', 'middag-io/ui'], array_values(array_filter(
             array_keys($composer['require']),
             static fn (string $package): bool => str_starts_with($package, 'middag-io/'),

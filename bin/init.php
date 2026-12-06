@@ -101,6 +101,9 @@ final class initializer {
             $done[] = "renamed lang/en/{$component}.php";
         }
 
+        self::reset_project_files($dir, $component, $name);
+        $done[] = 'replaced README.md and SECURITY.md with placeholders of your own';
+
         self::reset_version($dir . '/version.php');
         file_put_contents($dir . '/CHANGELOG.md', "# Changelog\n\n## 0.1.0 - Unreleased\n\n- Created from the middag-io Moodle boilerplate.\n");
         $done[] = 'started version.php and CHANGELOG.md at 0.1.0';
@@ -172,6 +175,50 @@ final class initializer {
     }
 
     /**
+     * README.md and SECURITY.md of the new plugin: the boilerplate's describe
+     * the boilerplate and name its maintainers' contacts.
+     *
+     * @param string $dir
+     * @param string $component
+     * @param string $name
+     * @return void
+     */
+    private static function reset_project_files(string $dir, string $component, string $name): void {
+        $short = substr($component, strlen('local_'));
+        file_put_contents($dir . '/README.md', <<<MD
+            # {$component}
+
+            {$name}: a Moodle plugin on the middag-io stack (`middag-io/framework`,
+            `middag-io/moodle`, `middag-io/ui` and `@middag-io/react`).
+
+            ## Install
+
+            ```bash
+            composer install --no-dev
+            cd ui && npm ci && npm run build
+            ```
+
+            Put the directory at `local/{$short}` of a Moodle 4.5 to 5.3 site and run
+            the Moodle upgrade.
+
+            ## Contact
+
+            TODO: the address users and contributors should write to.
+
+            MD);
+        file_put_contents($dir . '/SECURITY.md', <<<MD
+            # Security Policy
+
+            Do not report security problems in public issues.
+
+            TODO: the private channel (an email address or GitHub private
+            vulnerability reporting) where reports about {$name} go, and what
+            reporters can expect.
+
+            MD);
+    }
+
+    /**
      * version.php at today's date, release 0.1.0.
      *
      * @param string $file
@@ -206,6 +253,8 @@ final class initializer {
             }
         }
         $json['description'] = "{$name}: a Moodle plugin on the middag-io stack.";
+        // The boilerplate's maintainers are not the new plugin's.
+        $json['authors'] = [['name' => 'Your name', 'email' => 'you@example.com']];
         file_put_contents($file, json_encode($json, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n");
     }
 }
