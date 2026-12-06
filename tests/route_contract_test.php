@@ -62,13 +62,20 @@ final class route_contract_test extends \advanced_testcase {
     public function test_every_route_declares_its_methods(): void {
         $missing = [];
         foreach ($this->route_attributes() as $where => [$class, $route]) {
-            if ($route->methods === [] && $class->methods === []) {
+            // A route without methods answers every method, so each route names
+            // its own. A class-level list would merge into every route of the
+            // class and widen it, so the class prefix names none.
+            if ($route->methods === []) {
                 $missing[] = $where;
             }
+            $this->assertSame([], $class->methods, "{$where}: class-level #[Route] with methods");
         }
 
         $this->assertNotEmpty($this->route_attributes());
         $this->assertSame([], $missing, '#[Route] without methods');
+        foreach ($this->routes()->all() as $name => $route) {
+            $this->assertNotSame([], $route->getMethods(), "{$name} answers every method");
+        }
     }
 
     public function test_route_names_are_unique(): void {

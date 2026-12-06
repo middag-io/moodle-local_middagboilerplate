@@ -128,10 +128,10 @@ jobs:
       matrix:
         include:
           - moodle: '4.5'
-            moodle-tag: v4.5.16
+            moodle-tag: v4.5.17
             php: '8.3'
           - moodle: '5.3'
-            moodle-tag: v5.3.1
+            moodle-tag: v5.3.2
             php: '8.4'
     services:
       db:
@@ -213,17 +213,17 @@ jobs:
           # Moodle tag and the highest PHP both that Moodle and the plugin
           # (^8.3) support; tags follow middag-io/middag-php-moodle engines.yml.
           - moodle: '4.5'
-            moodle-tag: v4.5.16
+            moodle-tag: v4.5.17
             php: '8.3'
           - moodle: '5.3'
-            moodle-tag: v5.3.1
+            moodle-tag: v5.3.2
             php: '8.4'
           # The plugin's platform pin (PHP 8.3.0) resolves Symfony 7.4. This
           # cell lifts the pin so the plugin's vendor/ resolves Symfony 8 and
           # runs in the same process as the Symfony components Moodle 5.3
           # ships in its own vendor/.
           - moodle: '5.3'
-            moodle-tag: v5.3.1
+            moodle-tag: v5.3.2
             php: '8.4'
             symfony8: true
     services:
