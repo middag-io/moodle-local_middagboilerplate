@@ -99,13 +99,6 @@ All packages are public on Packagist and npm. No private Composer auth is needed
 
 ## How the page is wired
 
-> **The base kernel is `@experimental`.** `Kernel` extends
-> `Middag\Moodle\Runtime\Kernel`, which implements the framework's
-> `HostKernelInterface`. Both are `@experimental`: public and documented, but
-> their shape waits on a second independent host implementation, so they may
-> change incompatibly in a MINOR release (never in a PATCH). Keep the product
-> kernel thin, as here, so such a change lands in one small file.
-
 | Piece | File | Role |
 |-------|------|------|
 | Front controllers | `index.php`, `ajax.php` | `config.php`, then `Kernel::handle()`; both reach every route of the plugin's router; no `require_login()`: access is declared on the routes. Writes that ride the Moodle session (cookie login, sesskey) go through these entries, not through Moodle's native router `r.php`, which is for reads: from Moodle 4.5.17 and 5.3.2 on, core refuses a mutating request on `r.php` without the `X-Moodle-Sesskey` header |
@@ -174,7 +167,7 @@ The workflow runs on pull requests and on pushes to `main`.
 ### Gate a release candidate
 
 The committed floors pin the current release candidates: `composer.json` for the PHP
-packages (`middag-io/framework ^2.0.0-rc.13`, `middag-io/moodle ^2.0.0-rc.15`, `middag-io/ui ^2.0.0-rc.8`)
+packages (`middag-io/framework ^2.0.0-rc.14`, `middag-io/moodle ^2.0.0-rc.16`, `middag-io/ui ^2.0.0-rc.8`)
 and `ui/package.json` for `@middag-io/react`. To gate a candidate, run the
 workflow by hand with the candidate versions as inputs:
 
