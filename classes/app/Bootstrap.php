@@ -16,29 +16,38 @@
 
 namespace local_middagboilerplate\app;
 
-use Middag\Framework\Http\Contract\SessionInterface;
-use Middag\Framework\Http\Inertia\InertiaFactory;
-use Middag\Framework\Http\Session\FlashBag;
-use Middag\Moodle\Config\ComponentContext;
+// Registers the Composer autoloader of the plugin; boots nothing.
+require_once(__DIR__ . '/../../vendor/autoload.php');
+
+use core\hook\di_configuration;
+use Middag\Framework\Http\Inertia\InertiaConfiguration;
+use Middag\Framework\Kernel\Container\HostVisibilityPass;
+use Middag\Framework\Kernel\Container\KernelPasses;
+use Middag\Framework\Kernel\FrameworkDefaults;
+use Middag\Framework\Kernel\ServiceDiscovery;
+use Middag\Framework\Shared\Util\Environment;
+use Middag\Moodle\Cache\MoodleMucAdapter;
 use Middag\Moodle\Http\Contract\RouterInterface;
-use Middag\Moodle\Runtime\ContainerFactory;
-use Middag\Moodle\Runtime\Kernel;
-use Middag\Moodle\Security\Authentication;
-use Middag\Moodle\Security\Contract\AuthenticationInterface;
-use Middag\Moodle\Security\Contract\CapabilityInterface;
-use Middag\Moodle\Security\MoodleCapabilityChecker;
+use Middag\Moodle\Http\Inertia\MoodleInertiaBootstrap;
+use Middag\Moodle\Runtime\Loader\FacadeLoader;
+use Middag\Moodle\Runtime\MoodleBootstrap;
+use Middag\Moodle\Runtime\MoodleContainerCache;
+use Middag\Moodle\Security\MoodleCapabilityMap;
+use Middag\Moodle\Support\DiBridgeSupport;
 use Middag\Ui\Navigation\Contract\NavigationRegistryInterface;
+use Psr\Container\ContainerInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Component\Routing\RouteCollection;
 
 /**
  * Composition root of the plugin on top of the OSS stack only.
  *
- * middag-io/moodle ships no container builder on purpose: whoever starts the
- * kernel supplies one. This class is that supplier for a plain third-party
- * plugin, with no proprietary core: it names the component, sets the SPA mount
- * id shared with ui/src/main.tsx, and registers the few services the adapter
- * and the page need. Everything else (Inertia wiring, shared props, routing,
- * HTTP kernel) is the adapter's own boot.
+ * The library ships no composition root: this class is the plugin's own. The
+ * product {@see Kernel} names {@see self::build()} as its builder and calls it
+ * once, on the first boot of a request. On a warm boot the container comes
+ * from the dump that MoodleContainerCache wrote under Moodle's local cache
+ * directory; on a cold boot it is built, compiled and dumped.
  *
  * @package    local_middagboilerplate
  * @copyright  2026 MIDDAG <https://www.middag.com.br>
@@ -51,47 +60,125 @@ final class Bootstrap {
     /** DOM id of the mount point; must equal `createInertiaApp({ id })` in ui/src/main.tsx. */
     public const APP_ID = 'middag-app';
 
+    /** Messenger failure table, declared in db/install.xml. */
+    public const FAILURE_TABLE = 'local_middagboilerplate_failed';
+
+    /** MUC area behind `cache.app`, declared in db/caches.php. */
+    public const CACHE_AREA = 'app';
+
+    /** Domain capability keys the page shares in `auth.capabilities`, mapped to the Moodle capabilities of db/access.php. */
+    public const CAPABILITIES = [
+        'local/middagboilerplate:view' => 'local/middagboilerplate:view',
+    ];
+
     /** Controllers whose #[Route] attributes are loaded into the router. */
-    private const CONTROLLERS = [HomeController::class];
+    public const CONTROLLERS = [HomeController::class];
 
     /**
-     * Configure the adapter seams. Idempotent; call before Kernel::handle().
+     * Paths under classes/ that never become services: the framework's default
+     * exclusions, the kernel and its slot classes, this root, the schema
+     * descriptors and the navigation registry (registered with a factory below).
      */
-    public static function register(): void {
-        ComponentContext::configure(self::COMPONENT);
-        InertiaFactory::setAppId(self::APP_ID);
-        ContainerFactory::setBuilder(
-            static fn (Kernel $kernel, RouterInterface $router): ContainerBuilder => self::build($router),
-        );
+    public const DISCOVERY_EXCLUDE = [
+        ...ServiceDiscovery::DEFAULT_EXCLUDE,
+        'app/{Kernel,Bootstrap,ProductFacade,ProductHookFacade,ProductModel,NavigationRegistry}.php',
+        'schema',
+    ];
+
+    /**
+     * The `di_configuration` callback of db/hooks.php: registers the plugin's
+     * exports to Moodle's DI. It boots nothing.
+     *
+     * @param di_configuration $hook
+     * @return void
+     */
+    public static function exportToMoodleDi(di_configuration $hook): void {
+        DiBridgeSupport::configure($hook, self::COMPONENT);
     }
 
     /**
-     * Build and compile the service container, loading the routes on the way.
+     * Called by the base kernel on the first boot: the dumped container on a
+     * warm boot, else the container built, compiled and dumped now.
      *
-     * @param RouterInterface $router the adapter router the kernel created
-     * @return ContainerBuilder
+     * @param RouterInterface $router the router the kernel created
+     * @return ContainerInterface
      */
-    private static function build(RouterInterface $router): ContainerBuilder {
-        $container = new ContainerBuilder();
+    public static function build(RouterInterface $router): ContainerInterface {
+        $cache = new MoodleContainerCache(self::COMPONENT, Environment::getEnvironment(), MoodleContainerCache::debug());
 
-        $container->register(AuthenticationInterface::class, Authentication::class)->setPublic(true);
-        $container->register(CapabilityInterface::class, MoodleCapabilityChecker::class)->setPublic(true);
-        $container->register(SessionInterface::class, MoodleSession::class)->setPublic(true);
-        $container->register(FlashBag::class, FlashBag::class)->setAutowired(true)->setPublic(true);
-        $container->register(NavigationRegistryInterface::class, NavigationRegistry::class)
-            ->setFactory([self::class, 'navigation'])
-            ->setPublic(true);
-
-        $router->registerDefaultRoutes();
-        foreach (self::CONTROLLERS as $controller) {
-            // The loader autowires each controller as a public service while the
-            // container is still open, so the scan must run before compile().
-            $router->scanAnnotations($container, $controller);
+        $container = $cache->load();
+        if ($container === null) {
+            $builder = self::compile();
+            $cache->dump($builder);
+            $container = $builder;
         }
 
-        $container->compile();
+        return self::bindSynthetics($container, $router);
+    }
 
-        return $container;
+    /**
+     * Build and compile the container, in the build order of the library.
+     *
+     * @return ContainerBuilder
+     */
+    public static function compile(): ContainerBuilder {
+        $builder = new ContainerBuilder();
+        $builder->setResourceTracking(MoodleContainerCache::debug());
+
+        // 1. What the host hands in at boot.
+        $builder->register(RouterInterface::class)->setSynthetic(true)->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
+        $builder->register(RouteCollection::class)->setSynthetic(true)->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
+
+        // 2. Framework defaults, then the Moodle bindings, which replace a default by id.
+        $facades = FrameworkDefaults::register($builder, [ProductHookFacade::class], false);
+        $builder->register(MoodleCapabilityMap::class, MoodleCapabilityMap::class)->setArguments([self::CAPABILITIES]);
+        $bootstrap = new MoodleBootstrap(self::COMPONENT, failureTable: self::FAILURE_TABLE);
+        $bootstrap->configure($builder);
+        $builder->register(InertiaConfiguration::class, InertiaConfiguration::class)
+            ->setFactory([self::class, 'inertiaConfiguration'])
+            ->setArguments([new Reference(RouterInterface::class)]);
+
+        // Cache area binding: the adapter needs this plugin's component and MUC area.
+        $builder->register('cache.app', MoodleMucAdapter::class)
+            ->setArguments([self::COMPONENT, self::CACHE_AREA]);
+
+        // 3. Discovery over classes/, then the facade classes of classes/facade.
+        $root = dirname(__DIR__, 2);
+        $facades = [
+            ...$facades,
+            ...ServiceDiscovery::register($builder, $root, 'local_middagboilerplate',
+                self::DISCOVERY_EXCLUDE, sourceDirectory: 'classes'),
+            ...array_values((new FacadeLoader($root, self::COMPONENT))->getDefinitions()),
+        ];
+
+        // 4. The plugin's own services.
+        $builder->register(NavigationRegistryInterface::class, NavigationRegistry::class)
+            ->setFactory([self::class, 'navigation']);
+
+        // 5. The framework passes and the event dispatcher, last before the compile.
+        KernelPasses::register($builder, $facades);
+
+        $builder->compile();
+
+        return $builder;
+    }
+
+    /**
+     * The adapter's Inertia configuration, with the plugin's mount id.
+     *
+     * @param RouterInterface $router
+     * @return InertiaConfiguration
+     */
+    public static function inertiaConfiguration(RouterInterface $router): InertiaConfiguration {
+        $base = MoodleInertiaBootstrap::configuration($router, self::COMPONENT);
+
+        return new InertiaConfiguration(
+            version: $base->version,
+            bundlePath: $base->bundlePath,
+            urlGenerator: $base->urlGenerator,
+            htmlBootstrap: $base->htmlBootstrap,
+            appId: self::APP_ID,
+        );
     }
 
     /**
@@ -109,5 +196,26 @@ final class Bootstrap {
             ->item('boilerplate.pages.home', 'Render gate', HomeController::ROUTE_INDEX, [], 'home', 10)
             ->item('boilerplate.pages.flash', 'Flash round trip', HomeController::ROUTE_FLASH, [], 'bell', 20)
             ->capability('boilerplate', 'local/middagboilerplate:view');
+    }
+
+    /**
+     * Hand the router and its routes to the container, cold or warm.
+     *
+     * @param ContainerInterface $container
+     * @param RouterInterface $router
+     * @return ContainerInterface
+     */
+    private static function bindSynthetics(ContainerInterface $container, RouterInterface $router): ContainerInterface {
+        if (!$container instanceof \Symfony\Component\DependencyInjection\ContainerInterface) {
+            throw new \coding_exception('The container of ' . self::COMPONENT . ' cannot take synthetic services.');
+        }
+
+        $container->set(RouterInterface::class, $router);
+        foreach (self::CONTROLLERS as $controller) {
+            $router->scanAnnotations($container, $controller);
+        }
+        $container->set(RouteCollection::class, $router->getRoutes());
+
+        return $container;
     }
 }
