@@ -16,26 +16,44 @@
 
 namespace local_middagboilerplate\app;
 
+use local_middagboilerplate\example\ExampleCommand;
+use Middag\Framework\Bus\Context\UserContextStamp;
 use Middag\Framework\Exception\MiddagValidationException;
 use Middag\Framework\Http\Attribute\Auth;
 use Middag\Framework\Http\Inertia\InertiaResponse;
 use Middag\Moodle\Http\Controller\AbstractController;
+use Middag\Ui\Action\Action;
+use Middag\Ui\Action\ActionTarget;
 use Middag\Ui\Block\BlockBuilder;
+use Middag\Ui\Block\BlockDescriptor;
 use Middag\Ui\Page\PageBuilder;
 use Middag\Ui\Page\PageContract;
+use Middag\Ui\Shared\Enum\ActionIntent;
+use Middag\Ui\Shared\Enum\HttpMethod;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * The one Inertia page of the plugin, and two round trips to it.
+ * The one Inertia page of the plugin, and three form actions that post to it.
  *
  * `index` answers with an Inertia response whose `contract` prop is a
  * middag-io/ui PageContract; the adapter adds the shared props (auth, theme,
  * flash, errors, navigation, ...) and @middag-io/react renders it. `flash`
- * leaves a message in the session's flash bag and redirects back, so the next render
- * carries a non-empty `flash` prop. `invalid` fails validation the way a form
- * action does, so the kernel flashes the field errors and redirects back
- * (303 to the referer): the next render carries a non-empty `errors` prop.
+ * leaves a message in the session's flash bag and redirects back with a 303,
+ * so the next render carries a non-empty `flash` prop. `invalid` fails
+ * validation the way a form action does, so the kernel flashes the field
+ * errors and redirects back (303 to the referer): the next render carries a
+ * non-empty `errors` prop. `queue` dispatches the example command, which the
+ * composition root routes to the queue: cron runs it later as an adhoc task.
+ * Queuing work is a write, so `queue` also needs `local/middagboilerplate:manage`.
+ *
+ * The actions change state, so they take POST only. The framework's access
+ * gate checks the CSRF token (the Moodle sesskey) of every request that is not
+ * GET, HEAD or OPTIONS before the action runs; no attribute is needed for it,
+ * and a missing or wrong token is a 403 with the code `csrf_token_mismatch`.
+ * The page's buttons post through Inertia, which sends the `XSRF-TOKEN` cookie
+ * the library sets back as the `X-XSRF-TOKEN` header.
  *
  * @package    local_middagboilerplate
  * @copyright  2026 MIDDAG <https://www.middag.com.br>
@@ -48,12 +66,19 @@ final class HomeController extends AbstractController {
     public const ROUTE_INDEX = 'boilerplate_index';
     public const ROUTE_FLASH = 'boilerplate_flash';
     public const ROUTE_INVALID = 'boilerplate_invalid';
+    public const ROUTE_QUEUE = 'boilerplate_queue';
 
     /** Inertia component name; ui/src/main.tsx renders it with ContractPage. */
     public const COMPONENT = 'Page';
 
     /** Message the flash route leaves for the next render. */
     public const FLASH_MESSAGE = 'Flash message delivered through the Moodle session.';
+
+    /** Message the queue route leaves for the next render. */
+    public const QUEUE_MESSAGE = 'Example command queued: cron runs it as an adhoc task.';
+
+    /** Note the queued example command carries. */
+    public const QUEUE_NOTE = 'queued from the boilerplate page';
 
     /** Summary of the validation failure the invalid route raises. */
     public const INVALID_MESSAGE = 'The render gate form is invalid.';
@@ -66,6 +91,15 @@ final class HomeController extends AbstractController {
         'title' => 'Title is required.',
         'tags' => ['Pick at least one tag.', 'Tags must be unique.'],
     ];
+
+    /**
+     * @param MessageBusInterface $bus the plugin's default bus
+     */
+    public function __construct(
+        /** @var MessageBusInterface the plugin's default bus */
+        private readonly MessageBusInterface $bus,
+    ) {
+    }
 
     /**
      * Render the page contract; the kernel turns it into the HTTP response.
@@ -86,7 +120,7 @@ final class HomeController extends AbstractController {
      *
      * @return Response
      */
-    #[Route('/flash', name: 'flash', methods: ['GET'])]
+    #[Route('/flash', name: 'flash', methods: ['POST'])]
     public function leaveFlash(): Response {
         $this->handle();
 
@@ -104,7 +138,7 @@ final class HomeController extends AbstractController {
      *
      * @return Response never returns normally
      */
-    #[Route('/invalid', name: 'invalid', methods: ['GET'])]
+    #[Route('/invalid', name: 'invalid', methods: ['POST'])]
     public function invalid(): Response {
         $this->handle();
 
@@ -112,23 +146,82 @@ final class HomeController extends AbstractController {
     }
 
     /**
-     * The page contract: free shell and layout, two free blocks.
+     * Example: queue a command and redirect to the page.
+     *
+     * The bus sends the command to the `async` transport, which stores it as
+     * an adhoc task; nothing runs it in this request.
+     *
+     * @return Response
+     */
+    #[Auth(login: true, capabilities: ['local/middagboilerplate:manage'])]
+    #[Route('/queue', name: 'queue', methods: ['POST'])]
+    public function queue(): Response {
+        $this->handle();
+
+        $this->bus->dispatch(new ExampleCommand(self::QUEUE_NOTE), self::queue_stamps());
+        $this->flash('success', self::QUEUE_MESSAGE);
+
+        return $this->inertiaRedirect(self::ROUTE_INDEX);
+    }
+
+    /**
+     * The stamps of a queued command: the user it is sent for.
+     *
+     * Without it the adhoc task has no owner: cron runs it as the admin, and
+     * a row the worker moves to the failure table belongs to no user, so the
+     * privacy provider cannot find or delete it. With it the task runs as
+     * this user and the failed row stays theirs.
+     *
+     * @return UserContextStamp[]
+     */
+    public static function queue_stamps(): array {
+        global $USER;
+
+        return [new UserContextStamp((int) $USER->id)];
+    }
+
+    /**
+     * The page contract: free shell and layout, three free blocks.
      *
      * @param string $title page title
      * @return PageContract
      */
     private function contract(string $title): PageContract {
-        global $CFG;
-
         return PageBuilder::page('boilerplate.home')
             ->shell('basic')
             ->layout('stack')
             ->title($title)
             ->subtitle(get_string('pagesubtitle', 'local_middagboilerplate'))
             ->region('content', [
-                BlockBuilder::metricCard('moodle', (string) $CFG->release, 'Moodle release', icon: 'server'),
+                BlockBuilder::metricCard('release', Bootstrap::release(), 'Plugin release', icon: 'server'),
                 BlockBuilder::markdownPanel('about', get_string('pagebody', 'local_middagboilerplate')),
+                $this->actions(),
             ])
             ->build();
+    }
+
+    /**
+     * The form actions of the page: buttons that post to the POST routes.
+     *
+     * @return BlockDescriptor
+     */
+    private function actions(): BlockDescriptor {
+        $item = fn (string $id, string $route, string $icon, ActionIntent $intent): array => [
+            ...(new Action(
+                id: $id,
+                label: get_string("action{$id}", 'local_middagboilerplate'),
+                target: ActionTarget::request($this->generateUrl($route), HttpMethod::Post),
+                intent: $intent,
+                icon: $icon,
+            ))->jsonSerialize(),
+            'title' => get_string("action{$id}_title", 'local_middagboilerplate'),
+            'description' => get_string("action{$id}_description", 'local_middagboilerplate'),
+        ];
+
+        return BlockBuilder::actionGrid('actions', [
+            $item('flash', self::ROUTE_FLASH, 'bell', ActionIntent::Primary),
+            $item('invalid', self::ROUTE_INVALID, 'alert-circle', ActionIntent::Secondary),
+            $item('queue', self::ROUTE_QUEUE, 'clock', ActionIntent::Secondary),
+        ]);
     }
 }

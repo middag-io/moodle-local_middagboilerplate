@@ -16,19 +16,32 @@
 
 namespace local_middagboilerplate\app;
 
-// Registers the Composer autoloader of the plugin; boots nothing.
-require_once(__DIR__ . '/../../vendor/autoload.php');
+// Registers the Composer autoloader of the plugin; boots nothing. Moodle loads
+// this class for the di_configuration hook on any request, so a checkout
+// without vendor/ must not fail here: exportToMoodleDi() then registers nothing.
+if (is_readable(__DIR__ . '/../../vendor/autoload.php')) {
+    require_once(__DIR__ . '/../../vendor/autoload.php');
+}
 
 use core\hook\di_configuration;
+use local_middagboilerplate\example\ExampleCommand;
+use local_middagboilerplate\privacy\failed_message_repository;
+use local_middagboilerplate\task\example_queue_task;
+use Middag\Framework\Bus\DependencyInjection\MessengerConfigurator;
+use Middag\Framework\Bus\DependencyInjection\MessengerDefinitions;
+use Middag\Framework\Bus\DependencyInjection\MessengerOptions;
+use Middag\Framework\Bus\DependencyInjection\TransportOptions;
 use Middag\Framework\Http\Inertia\InertiaConfiguration;
 use Middag\Framework\Kernel\Container\HostVisibilityPass;
 use Middag\Framework\Kernel\Container\KernelPasses;
 use Middag\Framework\Kernel\FrameworkDefaults;
 use Middag\Framework\Kernel\ServiceDiscovery;
 use Middag\Framework\Shared\Util\Environment;
+use Middag\Moodle\Bus\MoodleFailureTransport;
 use Middag\Moodle\Cache\MoodleMucAdapter;
 use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Http\Inertia\MoodleInertiaBootstrap;
+use Middag\Moodle\Privacy\Contract\PrivacyRepositoryInterface;
 use Middag\Moodle\Runtime\Loader\FacadeLoader;
 use Middag\Moodle\Runtime\MoodleBootstrap;
 use Middag\Moodle\Runtime\MoodleContainerCache;
@@ -63,36 +76,52 @@ final class Bootstrap {
     /** Messenger failure table, declared in db/install.xml. */
     public const FAILURE_TABLE = 'local_middagboilerplate_failed';
 
+    /** Name of the queue transport, stored as adhoc tasks of {@see example_queue_task}. */
+    public const QUEUE = 'async';
+
     /** MUC area behind `cache.app`, declared in db/caches.php. */
     public const CACHE_AREA = 'app';
 
     /** Domain capability keys the page shares in `auth.capabilities`, mapped to the Moodle capabilities of db/access.php. */
     public const CAPABILITIES = [
         'local/middagboilerplate:view' => 'local/middagboilerplate:view',
+        'local/middagboilerplate:manage' => 'local/middagboilerplate:manage',
     ];
 
     /** Controllers whose #[Route] attributes are loaded into the router. */
-    public const CONTROLLERS = [HomeController::class];
+    public const CONTROLLERS = [HomeController::class, ApiController::class];
 
     /**
      * Paths under classes/ that never become services: the framework's default
      * exclusions, the kernel and its slot classes, this root, the schema
-     * descriptors and the navigation registry (registered with a factory below).
+     * descriptors, the navigation registry (registered with a factory below)
+     * the classes Moodle instantiates or calls itself (status checks, tasks,
+     * the privacy provider and its repository, registered below) and the
+     * example value objects (an event and a request body).
      */
     public const DISCOVERY_EXCLUDE = [
         ...ServiceDiscovery::DEFAULT_EXCLUDE,
         'app/{Kernel,Bootstrap,ProductFacade,ProductHookFacade,ProductModel,NavigationRegistry}.php',
         'schema',
+        'check',
+        'privacy',
+        'task',
+        'example/{ExampleEvent,EchoRequest}.php',
     ];
 
     /**
      * The `di_configuration` callback of db/hooks.php: registers the plugin's
-     * exports to Moodle's DI. It boots nothing.
+     * exports to Moodle's DI. It boots nothing, and without the Composer
+     * dependencies it registers nothing.
      *
      * @param di_configuration $hook
      * @return void
      */
     public static function exportToMoodleDi(di_configuration $hook): void {
+        if (!class_exists(DiBridgeSupport::class)) {
+            // No Composer dependencies: the status check of lib.php reports it.
+            return;
+        }
         DiBridgeSupport::configure($hook, self::COMPONENT);
     }
 
@@ -142,7 +171,18 @@ final class Bootstrap {
         $builder->register(RouterInterface::class)->setSynthetic(true)->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
         $builder->register(RouteCollection::class)->setSynthetic(true)->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
 
-        // 2. Framework defaults, then the Moodle bindings, which replace a default by id.
+        // 2. The queue (example), then the framework defaults, then the Moodle
+        // bindings, which replace a default by id. The example command goes to
+        // an adhoc-task transport; a failed one ends in the failure table.
+        MessengerDefinitions::register($builder);
+        MessengerConfigurator::configure($builder, new MessengerOptions(
+            transports: [
+                self::QUEUE => new TransportOptions(dsn: 'moodle-adhoc://' . self::QUEUE, options: ['task' => example_queue_task::class]),
+                MoodleFailureTransport::NAME => new TransportOptions(dsn: 'moodle-failed://default'),
+            ],
+            failureTransport: MoodleFailureTransport::NAME,
+            routing: [ExampleCommand::class => [self::QUEUE]],
+        ));
         $facades = FrameworkDefaults::register($builder, [ProductHookFacade::class], false);
         $builder->register(MoodleCapabilityMap::class, MoodleCapabilityMap::class)->setArguments([self::CAPABILITIES]);
         $bootstrap = new MoodleBootstrap(self::COMPONENT, failureTable: self::FAILURE_TABLE);
@@ -164,7 +204,11 @@ final class Bootstrap {
             ...array_values((new FacadeLoader($root, self::COMPONENT))->getDefinitions()),
         ];
 
-        // 4. The plugin's own services.
+        // 4. The plugin's own services. The privacy delegate reads the
+        // repository through Kernel::get(), so it is a host entry.
+        $builder->register(PrivacyRepositoryInterface::class, failed_message_repository::class)
+            ->setArguments([self::FAILURE_TABLE])
+            ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
         $builder->register(NavigationRegistryInterface::class, NavigationRegistry::class)
             ->setFactory([self::class, 'navigation']);
 
@@ -172,6 +216,16 @@ final class Bootstrap {
         KernelPasses::register($builder, $facades);
 
         return $builder;
+    }
+
+    /**
+     * The plugin's release, as version.php declares it; shown instead of
+     * Moodle's own release, which the site does not hand to every user.
+     *
+     * @return string
+     */
+    public static function release(): string {
+        return (string) (\core_plugin_manager::instance()->get_plugin_info(self::COMPONENT)?->release ?? '');
     }
 
     /**
@@ -205,7 +259,6 @@ final class Bootstrap {
             ->group('boilerplate', 'Boilerplate', 'layout-dashboard')
             ->section('boilerplate.pages', 'Pages', 'layers')
             ->item('boilerplate.pages.home', 'Render gate', HomeController::ROUTE_INDEX, [], 'home', 10)
-            ->item('boilerplate.pages.flash', 'Flash round trip', HomeController::ROUTE_FLASH, [], 'bell', 20)
             ->capability('boilerplate', 'local/middagboilerplate:view');
     }
 

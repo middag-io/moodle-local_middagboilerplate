@@ -4,6 +4,21 @@
         "build:schema": "acme-schema-tool build --output=db/install.xml",
         "check:schema": "@build:schema",
         "lint": "acme-linter classes",
-        "test": "vendor/bin/phpunit && php -l lib.php"
+        "generate": "php vendor/bin/acme-generator classes",
+        "generate-at": "@php -d memory_limit=-1 vendor/bin/acme-generator",
+        "package-file": "@php vendor/acme/tools/bin/run.php",
+        "outside": "php ../outside.php && php /usr/local/bin/acme-tool",
+        "exec": "composer exec -- acme-runner --fix",
+        "exec-at": "@composer exec acme-runner",
+        "test": "vendor/bin/phpunit && php -l lib.php",
+        "repository-script": "@php .github/scripts/oss-purity.php .",
+        "provided-exec": "composer exec phpunit; php vendor/bin/phpunit",
+        "locked-file": "@php vendor/phpunit/phpunit/phpunit",
+        "inline": "php -r \"echo 'a;b';\"",
+        "install-step": "composer install --no-dev",
+        "newline": "php -v\nacme-hidden",
+        "background": "php -v & acme-background",
+        "substitution": "php $(acme-path)",
+        "backtick": "php `acme-path`/run.php"
     }
 }

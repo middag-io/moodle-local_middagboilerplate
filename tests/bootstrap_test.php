@@ -115,6 +115,56 @@ final class bootstrap_test extends \advanced_testcase {
         $this->assertSame(Kernel::class, $kernelclass->getValue($checks[0]));
     }
 
+    public function test_lib_and_root_load_without_the_composer_dependencies(): void {
+        $dir = make_request_directory();
+        mkdir($dir . '/classes/app', 0777, true);
+        copy(self::ROOT . '/lib.php', $dir . '/lib.php');
+        copy(self::ROOT . '/classes/app/Bootstrap.php', $dir . '/classes/app/Bootstrap.php');
+
+        // A PHP process with no autoloader, as Moodle's own include of lib.php
+        // would see a checkout where `composer install` has not run.
+        $code = 'define("MOODLE_INTERNAL", true); require $argv[1]; require $argv[2];'
+            . ' echo function_exists("local_middagboilerplate_status_checks") ? "loaded" : "missing";';
+        $command = escapeshellarg(PHP_BINARY) . ' -n -r ' . escapeshellarg($code) . ' '
+            . escapeshellarg($dir . '/lib.php') . ' ' . escapeshellarg($dir . '/classes/app/Bootstrap.php') . ' 2>&1';
+        exec($command, $output, $status);
+
+        $this->assertSame(0, $status, implode("\n", $output));
+        $this->assertSame(['loaded'], $output);
+    }
+
+    public function test_privacy_requests_without_the_composer_dependencies_fail_loudly(): void {
+        $dir = make_request_directory();
+        mkdir($dir . '/classes/privacy', 0777, true);
+        copy(self::ROOT . '/classes/privacy/provider.php', $dir . '/classes/privacy/provider.php');
+        // Moodle's privacy API, reduced to the names the provider declares.
+        file_put_contents($dir . '/stubs.php', '<?php
+            namespace core_privacy\local\metadata { interface provider {} class collection {} }
+            namespace core_privacy\local\request { interface core_userlist_provider {} class approved_contextlist {}
+                class contextlist {} class userlist {} class approved_userlist {} }
+            namespace core_privacy\local\request\plugin { interface provider {} }
+            namespace { class moodle_exception extends Exception {
+                public function __construct(string $code, string $module = "") { parent::__construct($module . ":" . $code); } } }');
+
+        $code = 'define("MOODLE_INTERNAL", true); require $argv[1]; require $argv[2];'
+            . ' try { local_middagboilerplate\privacy\provider::delete_data_for_user(new core_privacy\local\request\approved_contextlist());'
+            . ' echo "deleted nothing"; } catch (moodle_exception $e) { echo $e->getMessage(); }';
+        $command = escapeshellarg(PHP_BINARY) . ' -n -r ' . escapeshellarg($code) . ' '
+            . escapeshellarg($dir . '/stubs.php') . ' ' . escapeshellarg($dir . '/classes/privacy/provider.php') . ' 2>&1';
+        exec($command, $output, $status);
+
+        $this->assertSame(0, $status, implode("\n", $output));
+        $this->assertSame(['local_middagboilerplate:privacy:nodependencies'], $output);
+    }
+
+    public function test_dependencies_check_reports_a_missing_autoloader(): void {
+        $missing = new \local_middagboilerplate\check\dependencies(make_request_directory() . '/vendor/autoload.php');
+        $present = new \local_middagboilerplate\check\dependencies(self::ROOT . '/vendor/autoload.php');
+
+        $this->assertSame(\core\check\result::ERROR, $missing->get_result()->get_status());
+        $this->assertSame(\core\check\result::OK, $present->get_result()->get_status());
+    }
+
     public function test_build_registers_the_inertia_listener(): void {
         $builder = Bootstrap::compile();
 
@@ -142,12 +192,14 @@ final class bootstrap_test extends \advanced_testcase {
     }
 
     public function test_entry_points_call_only_kernel(): void {
-        $index = $this->code(self::ROOT . '/index.php');
-        preg_match_all('/([\\\\\w]+)::(\w+)\(/', $index, $calls, PREG_SET_ORDER);
-        $this->assertNotEmpty($calls);
-        foreach ($calls as [, $class, $method]) {
-            $this->assertSame('\\local_middagboilerplate\\app\\Kernel', $class);
-            $this->assertContains($method, ['handle', 'get', 'decideForAction']);
+        foreach (['index.php', 'ajax.php'] as $entry) {
+            $code = $this->code(self::ROOT . '/' . $entry);
+            preg_match_all('/([\\\\\w]+)::(\w+)\(/', $code, $calls, PREG_SET_ORDER);
+            $this->assertNotEmpty($calls, $entry);
+            foreach ($calls as [, $class, $method]) {
+                $this->assertSame('\\local_middagboilerplate\\app\\Kernel', $class, $entry);
+                $this->assertContains($method, ['handle', 'get', 'decideForAction'], $entry);
+            }
         }
 
         $lib = $this->code(self::ROOT . '/lib.php');
@@ -233,7 +285,7 @@ final class bootstrap_test extends \advanced_testcase {
     }
 
     public function test_plugin_code_does_not_call_require_login(): void {
-        $files = [self::ROOT . '/index.php', self::ROOT . '/lib.php', ...glob(self::ROOT . '/db/*.php')];
+        $files = [self::ROOT . '/index.php', self::ROOT . '/ajax.php', self::ROOT . '/lib.php', ...glob(self::ROOT . '/db/*.php')];
         $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(self::ROOT . '/classes', \FilesystemIterator::SKIP_DOTS));
         foreach ($iterator as $file) {
             if ($file->getExtension() === 'php') {

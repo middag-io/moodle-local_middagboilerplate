@@ -12,12 +12,16 @@
     "require": {
         "php": "^8.3",
         "middag-io/framework": "^2.0.0-rc.12",
-        "middag-io/moodle": "^2.0.0-rc.13",
+        "middag-io/moodle": "^2.0.0-rc.14",
         "middag-io/ui": "^2.0.0-rc.8",
+        "psr/container": "^2",
         "symfony/dependency-injection": "^7.4 || ^8.1",
+        "symfony/event-dispatcher": "^7.4 || ^8.1",
         "symfony/http-foundation": "^7.4 || ^8.1",
         "symfony/http-kernel": "^7.4 || ^8.1",
-        "symfony/routing": "^7.4 || ^8.1"
+        "symfony/messenger": "^7.4 || ^8.1",
+        "symfony/routing": "^7.4 || ^8.1",
+        "symfony/validator": "^7.4 || ^8.1"
     },
     "config": {
         "sort-packages": true,
@@ -27,5 +31,12 @@
         "allow-plugins": false
     },
     "minimum-stability": "RC",
-    "prefer-stable": true
+    "prefer-stable": true,
+    "scripts": {
+        "post-create-project-cmd": "@php bin/init.php",
+        "init-plugin": "@php bin/init.php"
+    },
+    "scripts-descriptions": {
+        "init-plugin": "Rewrite the boilerplate's identity into a plugin of your own (bin/init.php)."
+    }
 }

@@ -17,9 +17,11 @@
 namespace local_middagboilerplate;
 
 use local_middagboilerplate\app\Bootstrap;
+use local_middagboilerplate\app\HomeController;
 use local_middagboilerplate\app\Kernel;
 use Middag\Framework\Http\Security\AccessRequirementReader;
 use Middag\Framework\Http\Security\RouteAccessReport;
+use Middag\Framework\Http\Security\RouteAccessRow;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
@@ -36,8 +38,9 @@ defined('MOODLE_INTERNAL') || die();
 
 /**
  * Route contract of the plugin's controllers: every route names its methods,
- * every name is unique, a wrong method answers 405 with Allow, and every
- * route declares its access.
+ * every name is unique, the declared method matches and another one answers
+ * 405 with Allow (GET-only and POST-only routes alike), every route that
+ * changes state keeps the CSRF check, and every route declares its access.
  *
  * @package    local_middagboilerplate
  * @copyright  2026 MIDDAG <https://www.middag.com.br>
@@ -85,23 +88,45 @@ final class route_contract_test extends \advanced_testcase {
         }
     }
 
-    public function test_get_matches_and_another_method_is_405_with_allow(): void {
+    public function test_declared_method_matches_and_another_method_is_405_with_allow(): void {
         $routes = $this->routes();
+        $methods = [];
 
         foreach ($routes->all() as $name => $route) {
-            $match = (new UrlMatcher($routes, (new RequestContext())->setMethod('GET')))->match($route->getPath());
-            $this->assertSame($name, $match['_route']);
+            $declared = $route->getMethods();
+            $methods = [...$methods, ...$declared];
+            $match = (new UrlMatcher($routes, (new RequestContext())->setMethod($declared[0])))->match($route->getPath());
+            $this->assertSame($name, $match['_route'], "{$declared[0]} {$route->getPath()}");
 
-            $request = Request::create($route->getPath(), 'POST');
+            // A method the route does not declare: POST for a GET route, GET for a POST one.
+            $other = array_values(array_diff(['GET', 'POST', 'PUT', 'DELETE'], $declared))[0];
+            $request = Request::create($route->getPath(), $other);
             $listener = new RouterListener(new UrlMatcher($routes, new RequestContext()), new RequestStack());
             try {
                 $listener->onKernelRequest(new RequestEvent($this->http_kernel(), $request, HttpKernelInterface::MAIN_REQUEST));
-                $this->fail("POST {$route->getPath()} matched {$name}");
+                $this->fail("{$other} {$route->getPath()} matched {$name}");
             } catch (MethodNotAllowedHttpException $exception) {
                 $this->assertSame(Response::HTTP_METHOD_NOT_ALLOWED, $exception->getStatusCode());
-                $this->assertSame(implode(', ', $route->getMethods()), $exception->getHeaders()['Allow']);
+                $this->assertSame(implode(', ', $declared), $exception->getHeaders()['Allow']);
             }
         }
+
+        // The contract covers both kinds of route the plugin has.
+        $this->assertContains('GET', $methods);
+        $this->assertContains('POST', $methods);
+    }
+
+    public function test_every_route_that_changes_state_keeps_the_csrf_check(): void {
+        $unsafe = 0;
+        foreach (RouteAccessReport::fromRoutes($this->routes(), new AccessRequirementReader(), true, true) as $row) {
+            if (array_diff($row->methods, ['GET', 'HEAD', 'OPTIONS']) === []) {
+                continue;
+            }
+            $unsafe++;
+            $this->assertSame(RouteAccessRow::CSRF_CHECKED, $row->csrf, "{$row->name} is exempt from the CSRF check");
+        }
+
+        $this->assertGreaterThan(0, $unsafe);
     }
 
     public function test_no_route_depends_on_the_access_default(): void {
@@ -112,7 +137,13 @@ final class route_contract_test extends \advanced_testcase {
             $this->assertFalse($row->dependsOnTheDefault(), "{$row->name} relies on the access default");
             $this->assertSame('declared', $row->source, $row->name);
             $this->assertSame('login+capability', $row->access, $row->name);
-            $this->assertSame(array_keys(Bootstrap::CAPABILITIES), $row->capabilities, $row->name);
+            $this->assertContains('local/middagboilerplate:view', array_keys(Bootstrap::CAPABILITIES));
+            if ($row->name === HomeController::ROUTE_QUEUE) {
+                // Queuing work is a write: the read capability is not enough.
+                $this->assertContains('local/middagboilerplate:manage', $row->capabilities, $row->name);
+            } else {
+                $this->assertSame(['local/middagboilerplate:view'], $row->capabilities, $row->name);
+            }
         }
     }
 

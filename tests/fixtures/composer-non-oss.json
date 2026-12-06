@@ -3,7 +3,8 @@
     "require": {
         "middag-io/framework": "^2.0",
         "middag-io/moodle": "^2.0",
-        "middag-io/ui": "^2.0"
+        "middag-io/ui": "^2.0",
+        "Middag-IO/Acme-Upper-Pack": "^1.0"
     },
     "require-dev": {
         "middag-io/acme-private-pack": "^1.0"

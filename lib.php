@@ -24,14 +24,24 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-// Registers the Composer autoloader of the plugin; boots nothing.
-require_once(__DIR__ . '/vendor/autoload.php');
+// Moodle includes this file on every request. Without vendor/ (a checkout
+// where `composer install` has not run) it registers no autoloader and the
+// callbacks below fall back, so a missing install never stops the site.
+if (is_readable(__DIR__ . '/vendor/autoload.php')) {
+    // Registers the Composer autoloader of the plugin; boots nothing.
+    require_once(__DIR__ . '/vendor/autoload.php');
+}
 
 /**
- * Status checks of the plugin: the library version check of its kernel.
+ * Status checks of the plugin: the library version check of its kernel, or,
+ * without the Composer dependencies, the check that tells the admin to install them.
  *
  * @return \core\check\check[]
  */
 function local_middagboilerplate_status_checks(): array {
+    if (!class_exists(\Middag\Moodle\Runtime\MoodleLibraryVersionCheck::class)) {
+        return [new \local_middagboilerplate\check\dependencies(__DIR__ . '/vendor/autoload.php')];
+    }
+
     return [new \Middag\Moodle\Runtime\MoodleLibraryVersionCheck(\local_middagboilerplate\app\Kernel::class)];
 }

@@ -36,9 +36,6 @@ final class oss_purity_test extends \advanced_testcase {
     /** Plugin directory. */
     private const ROOT = __DIR__ . '/..';
 
-    /** The Middag namespaces plugin code may reference. */
-    private const ALLOWED_NAMESPACES = ['Framework', 'Moodle', 'Ui'];
-
     /** The only facade and Model classes the starter ships. */
     private const SLOT_CLASSES = [
         app\ProductFacade::class,
@@ -57,17 +54,25 @@ final class oss_purity_test extends \advanced_testcase {
     }
 
     public function test_sources_reference_only_listed_namespaces(): void {
-        $found = [];
-        foreach ($this->plugin_php_files() as $file) {
-            preg_match_all('/\\\\?Middag\\\\(\w+)\\\\/', (string) file_get_contents($file), $matches);
-            foreach ($matches[1] as $namespace) {
-                if (!in_array($namespace, self::ALLOWED_NAMESPACES, true)) {
-                    $found[] = basename($file) . ': Middag\\' . $namespace;
-                }
-            }
-        }
+        $files = oss_purity::plugin_files(self::ROOT);
 
-        $this->assertSame([], $found);
+        $this->assertContains(realpath(self::ROOT . '/lib.php'), array_map('realpath', $files));
+        $this->assertSame([], oss_purity::namespace_violations($files));
+    }
+
+    public function test_namespace_scan_ignores_letter_case(): void {
+        $violations = oss_purity::namespace_violations([__DIR__ . '/fixtures/namespaces-mixed-case.php.txt']);
+
+        $this->assertSame([
+            'namespaces-mixed-case.php.txt: references Middag\\Acme, which is not a public middag-io namespace',
+            'namespaces-mixed-case.php.txt: references Middag\\acmeprivate, which is not a public middag-io namespace',
+            'namespaces-mixed-case.php.txt: references Middag\\Grouped, which is not a public middag-io namespace',
+            'namespaces-mixed-case.php.txt: references Middag\\Commented, which is not a public middag-io namespace',
+            'namespaces-mixed-case.php.txt: references Middag\\Spaced, which is not a public middag-io namespace',
+            'namespaces-mixed-case.php.txt: references Middag\\Functions, which is not a public middag-io namespace',
+            'namespaces-mixed-case.php.txt: references Middag\\Consts, which is not a public middag-io namespace',
+            'namespaces-mixed-case.php.txt: references Middag\\Fn, which is not a public middag-io namespace',
+        ], $violations);
     }
 
     public function test_composer_json_declares_no_schema_scripts(): void {
@@ -77,7 +82,7 @@ final class oss_purity_test extends \advanced_testcase {
         foreach (oss_purity::FORBIDDEN_SCRIPTS as $name) {
             $this->assertArrayNotHasKey($name, $json['scripts'] ?? []);
         }
-        $this->assertSame([], oss_purity::script_violations($json, $lock));
+        $this->assertSame([], oss_purity::script_violations($json, $lock, self::ROOT));
     }
 
     public function test_no_domain_facade_or_generator_class_in_classes(): void {
@@ -102,27 +107,51 @@ final class oss_purity_test extends \advanced_testcase {
 
     public function test_composer_scan_rejects_a_non_oss_package_fixture(): void {
         $json = $this->json(__DIR__ . '/fixtures/composer-non-oss.json');
-        $lock = ['packages' => [['name' => 'middag-io/framework'], ['name' => 'middag-io/acme-private-pack']]];
+        $lock = ['packages' => [['name' => 'middag-io/framework'], ['name' => 'middag-io/acme-private-pack'], ['name' => 'MIDDAG-IO/Acme-Locked']]];
 
         $violations = oss_purity::composer_violations($json, $lock);
 
-        $this->assertCount(2, $violations);
-        $this->assertStringContainsString('require-dev: middag-io/acme-private-pack', $violations[0]);
-        $this->assertStringContainsString('composer.lock packages: middag-io/acme-private-pack', $violations[1]);
+        $this->assertSame([
+            'composer.json require: Middag-IO/Acme-Upper-Pack is not a public middag-io package',
+            'composer.json require-dev: middag-io/acme-private-pack is not a public middag-io package',
+            'composer.lock packages: middag-io/acme-private-pack is not a public middag-io package',
+            'composer.lock packages: MIDDAG-IO/Acme-Locked is not a public middag-io package',
+        ], $violations);
     }
 
     public function test_script_check_rejects_an_unprovided_binary_fixture(): void {
         $json = $this->json(__DIR__ . '/fixtures/composer-unprovided-script.json');
         $lock = ['packages-dev' => [['name' => 'phpunit/phpunit', 'bin' => ['phpunit']]]];
 
-        $violations = oss_purity::script_violations($json, $lock);
+        $violations = oss_purity::script_violations($json, $lock, self::ROOT);
 
         $this->assertSame([
             'script build:schema: a schema generator script is not allowed',
             'script build:schema: runs acme-schema-tool, which no package of composer.lock provides',
             'script check:schema: a schema generator script is not allowed',
             'script lint: runs acme-linter, which no package of composer.lock provides',
+            'script generate: runs vendor/bin/acme-generator with php, which neither a package of composer.lock nor the repository provides',
+            'script generate-at: runs vendor/bin/acme-generator with php, which neither a package of composer.lock nor the repository provides',
+            'script package-file: runs vendor/acme/tools/bin/run.php with php, which neither a package of composer.lock nor the repository provides',
+            'script outside: runs ../outside.php with php, which neither a package of composer.lock nor the repository provides',
+            'script outside: runs /usr/local/bin/acme-tool with php, which neither a package of composer.lock nor the repository provides',
+            'script exec: runs acme-runner with composer exec, which no package of composer.lock provides',
+            'script exec-at: runs acme-runner with composer exec, which no package of composer.lock provides',
+            'script newline: runs acme-hidden, which no package of composer.lock provides',
+            'script background: runs acme-background, which no package of composer.lock provides',
+            'script substitution: uses command substitution, which the check cannot follow',
+            'script backtick: uses command substitution, which the check cannot follow',
         ], $violations);
+    }
+
+    public function test_script_check_accepts_no_repository_file_without_a_root(): void {
+        $json = ['scripts' => ['init' => '@php .github/scripts/oss-purity.php']];
+
+        $this->assertSame(
+            ['script init: runs .github/scripts/oss-purity.php with php, which neither a package of composer.lock nor the repository provides'],
+            oss_purity::script_violations($json, null),
+        );
+        $this->assertSame([], oss_purity::script_violations($json, null, self::ROOT));
     }
 
     /**

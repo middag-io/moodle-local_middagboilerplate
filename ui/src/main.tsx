@@ -10,6 +10,7 @@
 import { createRoot } from "react-dom/client";
 import { createInertiaApp, usePage } from "@inertiajs/react";
 import {
+  ActionGridBlock,
   BasicShell,
   ContractPage,
   I18nProvider,
@@ -36,9 +37,10 @@ function EmbeddedShell(props: BasicShellProps) {
   return <BasicShell {...props} titleAs="h2" skipLink={false} />;
 }
 
-// Register only what the page contract uses: one shell, one layout, two blocks.
+// Register only what the page contract uses: one shell, one layout, three blocks.
 registerShell("basic", EmbeddedShell);
 registerLayout("stack", StackLayout);
+registerBlock("action_grid", ActionGridBlock);
 registerBlock("metric_card", MetricCardBlock);
 registerBlock("markdown_panel", MarkdownPanelBlock);
 registerDefaultIcons();
