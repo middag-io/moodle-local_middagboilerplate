@@ -94,6 +94,12 @@ jobs:
           composer install --no-dev --prefer-dist --no-interaction --no-progress
           composer show 'middag-io/*'
 
+      # Allowlist: among the middag-io packages of composer.json and of the
+      # lock the install just wrote, only framework, moodle and ui; no schema
+      # script and no script running a binary the lock does not provide.
+      - name: OSS purity
+        run: php .github/scripts/oss-purity.php .
+
       - name: NavigationRegistry matches the installed ui interface
         run: php .github/scripts/check-navigation-parity.php
 
@@ -110,6 +116,89 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm run typecheck
+
+  phpunit:
+    name: PHPUnit (Moodle ${{ matrix.moodle }}, PHP ${{ matrix.php }}, pgsql)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - moodle: '4.5'
+            moodle-tag: v4.5.16
+            php: '8.3'
+          - moodle: '5.3'
+            moodle-tag: v5.3.1
+            php: '8.4'
+    services:
+      db:
+        image: public.ecr.aws/docker/library/postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 40
+    steps:
+      - name: Check out the plugin
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: plugin
+          persist-credentials: false
+
+      - name: Set up PHP ${{ matrix.php }}
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: curl, exif, gd, iconv, intl, mbstring, pgsql, soap, sodium, xml, xmlreader, zip
+          ini-values: max_input_vars=5000, memory_limit=512M
+          coverage: none
+          tools: composer:v2
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+
+      - name: Install the plugin's Composer dependencies
+        working-directory: plugin
+        run: |
+          composer install --no-dev --prefer-dist --no-interaction --no-progress
+          composer show 'middag-io/*'
+
+      - name: Install moodle-plugin-ci
+        run: |
+          composer create-project -n --no-dev --prefer-dist moodlehq/moodle-plugin-ci ci ^4
+          echo "$(cd ci/bin; pwd)" >> "$GITHUB_PATH"
+          echo "$(cd ci/vendor/bin; pwd)" >> "$GITHUB_PATH"
+          sudo locale-gen en_AU.UTF-8
+
+      - name: Install Moodle ${{ matrix.moodle-tag }} with the plugin and initialise PHPUnit
+        env:
+          DB: pgsql
+          MOODLE_BRANCH: ${{ matrix.moodle-tag }}
+          DB_PORT: ${{ job.services.db.ports['5432'] }}
+        run: |
+          rm -rf plugin/e2e plugin/ui
+          moodle-plugin-ci install --plugin ./plugin --db-host=127.0.0.1 --db-port="$DB_PORT"
+          moodle-plugin-ci phpunit --fail-on-warning --testdox
+
+      # The suite again, twice, in random order: no test depends on another
+      # test's kernel, dump or slots.
+      - name: PHPUnit in random order (twice)
+        working-directory: moodle
+        run: |
+          for run in 1 2; do
+            echo "--- random order, run ${run}"
+            vendor/bin/phpunit --testsuite local_middagboilerplate_testsuite --order-by=random --fail-on-warning
+          done
 
   render:
     name: Render (Moodle ${{ matrix.moodle }}, PHP ${{ matrix.php }}${{ matrix.symfony8 && ', Symfony 8' || '' }}, pgsql)
