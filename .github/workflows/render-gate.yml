@@ -553,11 +553,12 @@ jobs:
           fi
           echo "PHP error log: $(wc -l < "$PHP_ERROR_LOG") line(s)"
           # The libraries log expected outcomes (a validation failure that
-          # redirects back, a 401 or 403 refusal) at info or notice, and the
-          # CSRF refusals the gate provokes on purpose at warning; those
-          # entries, with their stack trace lines, are not errors.
+          # redirects back, a 401 or 403 refusal, a queued message) at info or
+          # notice, in the CLI through Moodle's debugging(), and the CSRF
+          # refusals the gate provokes on purpose at warning; those entries,
+          # with their stack trace lines, are not errors.
           if grep -v 'render-gate-marker' "$PHP_ERROR_LOG" \
-            | awk '/^\[/ { quiet = ($0 ~ /^\[[^]]*\] \[middag\.(debug|info|notice)\]/ || $0 ~ /^\[[^]]*\] \[middag\.warning\] Uncaught PHP Exception Middag\\Framework\\Exception\\MiddagCsrfTokenMismatchException: /) } !quiet' \
+            | awk '/^\[/ { quiet = ($0 ~ /^\[[^]]*\] (Debugging: )?\[middag\.(debug|info|notice)\]/ || $0 ~ /^\[[^]]*\] \[middag\.warning\] Uncaught PHP Exception Middag\\Framework\\Exception\\MiddagCsrfTokenMismatchException: /) } !quiet' \
             | grep -E 'PHP (Fatal|Warning|Parse)|middagboilerplate|middag-io'; then
             echo "::error::PHP errors logged while the gate ran (see above)"
             exit 1

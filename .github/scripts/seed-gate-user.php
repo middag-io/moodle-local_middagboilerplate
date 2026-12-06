@@ -58,7 +58,7 @@ if ($roleid === 0) {
 }
 assign_capability('local/middagboilerplate:view', CAP_PROHIBIT, $roleid, $system->id, true);
 role_assign($roleid, $userid, $system->id);
-accesslib_clear_all_caches_for_unit_testing();
+accesslib_clear_all_caches(true);
 
 if (has_capability('local/middagboilerplate:view', $system, $userid)) {
     fwrite(STDERR, "{$username} still holds local/middagboilerplate:view.\n");
