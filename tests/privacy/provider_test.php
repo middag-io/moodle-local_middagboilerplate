@@ -58,7 +58,7 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $this->failed(null, 'nobody');
     }
 
-    protected function tearDown(): void {
+    public function tearDown(): void {
         Kernel::resetAll();
         parent::tearDown();
     }
