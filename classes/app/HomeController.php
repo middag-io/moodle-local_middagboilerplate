@@ -18,6 +18,7 @@ namespace local_middagboilerplate\app;
 
 use Middag\Framework\Exception\MiddagValidationException;
 use Middag\Framework\Http\Attribute\Auth;
+use Middag\Framework\Http\Inertia\InertiaResponse;
 use Middag\Moodle\Http\Controller\AbstractController;
 use Middag\Ui\Block\BlockBuilder;
 use Middag\Ui\Page\PageBuilder;
@@ -67,12 +68,12 @@ final class HomeController extends AbstractController {
     ];
 
     /**
-     * Render the page contract.
+     * Render the page contract; the kernel turns it into the HTTP response.
      *
-     * @return Response
+     * @return InertiaResponse
      */
     #[Route('/', name: 'index', methods: ['GET'])]
-    public function index(): Response {
+    public function index(): InertiaResponse {
         $title = get_string('pagetitle', 'local_middagboilerplate');
         $this->setPageTitle($title);
         $this->setPageHeading($title);
