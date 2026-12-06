@@ -9,8 +9,12 @@ with no proprietary code:
    Inertia response by [`middag-io/moodle`](https://packagist.org/packages/middag-io/moodle)
    on top of [`middag-io/framework`](https://packagist.org/packages/middag-io/framework),
    and rendered by [`@middag-io/react`](https://www.npmjs.com/package/@middag-io/react).
-2. **Typed schema tooling.** Tables declared as typed `#[Table]` descriptor
-   classes, from which `build:schema` generates `db/install.xml`.
+2. **A product kernel of its own.** `Kernel` extends the library's base
+   kernel and `Bootstrap` is the plugin's composition root, in the shape
+   `middag-io/moodle` documents for a product.
+3. **Typed table descriptors.** Tables declared as `#[Table]` classes, kept
+   equal to `db/install.xml` (maintained with Moodle's XMLDB editor) by a
+   PHPUnit test.
 
 Nothing product-specific, no proprietary references.
 
@@ -21,14 +25,14 @@ Nothing product-specific, no proprietary references.
 - **Maintainers of the middag-io libraries.** CI renders the page in Moodle 4.5
   and 5.3 and checks the wire contract. It is a release gate for `middag-io/ui`.
 
-## A host plugin
+## One product, one kernel
 
-This plugin is a host plugin: it boots the middag-io adapter for its own
-component. One host plugin per site; other plugins contribute through the
-host's `extend_<component>_hookfiles` callback (for this plugin, a plugin
-`local_other` implements `local_other_extend_local_middagboilerplate_hookfiles()`
-in its `lib.php`). Do not install it next to another host plugin on the same
-site: the adapter refuses a second host plugin in one process.
+The plugin is a product: it owns its `Kernel` class, its container (dumped
+under Moodle's local cache directory), its facade slot and its Model slot.
+Another framework-based plugin on the same site runs its own kernel in the
+same request and reads nothing of this one, as long as both use the same
+versions of the middag-io libraries (the status check
+`MoodleLibraryVersionCheck` reports a mismatch).
 
 ## Requirements
 
@@ -46,12 +50,16 @@ All packages are public on Packagist and npm. No private Composer auth is needed
 
 | Piece | File | Role |
 |-------|------|------|
-| Front controller | `index.php` | Loads the Composer autoloader, calls `Bootstrap::register()`, then `Kernel::handle()` |
-| Composition root | `classes/app/Bootstrap.php` | Names the component, sets the mount id, and gives the adapter its container builder (services and routes) |
-| Controller | `classes/app/HomeController.php` | `index` (`/`) returns `inertia('Page', ['contract' => PageContract])`; `flash` (`/flash`) leaves a flash message and redirects back; `invalid` (`/invalid`) fails validation, so the kernel flashes field errors and redirects back to the referer |
+| Front controller | `index.php` | `config.php`, then `Kernel::handle()`; no `require_login()`: access is declared on the routes |
+| Product kernel | `classes/app/Kernel.php` | `final class Kernel extends Middag\Moodle\Runtime\Kernel`: names the component, `ProductFacade`, `ProductModel` and `Bootstrap::build(...)`; the first static call boots it |
+| Slot classes | `classes/app/ProductFacade.php`, `ProductHookFacade.php`, `ProductModel.php` | The product's own facade slot, the framework hook facade in that slot, and the Model base with `OwnsModelSlot` |
+| Composition root | `classes/app/Bootstrap.php` | `build()`: on a warm boot the container `MoodleContainerCache` dumped; on a cold one `FrameworkDefaults`, `MoodleBootstrap` with the failure table, the Inertia configuration (mount id), `cache.app` over the plugin's MUC area, service discovery over `classes/`, `KernelPasses` last, compile and dump. `exportToMoodleDi()` is the `di_configuration` callback of `db/hooks.php` and boots nothing |
+| Controller | `classes/app/HomeController.php` | `#[Auth(login: true)]` and the name prefix `boilerplate_` on the class. `index` (`/`) returns `inertia('Page', ['contract' => PageContract])`; `flash` (`/flash`) leaves a flash message in the session the library attached to the request and redirects back; `invalid` (`/invalid`) fails validation, so the kernel flashes field errors and redirects back to the referer |
 | Navigation | `classes/app/NavigationRegistry.php` | Small implementation of the ui `NavigationRegistryInterface` that builds the `NavigationTree` |
-| Session | `classes/app/MoodleSession.php` | Framework session port on Moodle's `$SESSION`, used by the `FlashBag` |
-| Capabilities | `db/access.php` | `local/middagboilerplate:view`, `:moderate`, `:manage` (the adapter's `auth` prop checks them) |
+| Session and flash | `middag-io/moodle` | The library's session over Moodle's, with this plugin's own bag keys; the plugin ships no session class |
+| Status check | `lib.php` | `local_middagboilerplate_status_checks()` returns the library version check of `Kernel` |
+| Capabilities | `db/access.php` | `local/middagboilerplate:view` only: it gates the page and is the one key `auth.capabilities` lists |
+| Cache and tables | `db/caches.php`, `db/install.xml` | The MUC area behind `cache.app`; the widget table and the Messenger failure table |
 | AMD entry | `amd/src/inertia_app.js`, `amd/build/inertia_app.min.js` | Called by the adapter on every Inertia page; loads `dist/app.js` and `dist/app.css` |
 | React entry | `ui/src/main.tsx` | `createInertiaApp` + `ContractPage`, with the shell, layout and blocks the page uses |
 
@@ -86,6 +94,7 @@ MOODLE_URL=http://127.0.0.1:8000 MOODLE_ADMIN_USER=admin MOODLE_ADMIN_PASS='...'
 What it checks, on Moodle 4.5 (PHP 8.3) and 5.3 (PHP 8.4) with PostgreSQL:
 
 - the plugin installs, and its table from `db/install.xml` exists;
+- the PHPUnit suite passes (see "Tests");
 - the shared props and the `PageContract` validate against the JSON schemas
   shipped in `vendor/middag-io/ui/schema`, on the first (HTML) visit, on an
   Inertia (JSON) visit, after a flash redirect and after a validation redirect;
@@ -102,7 +111,7 @@ The workflow runs on pull requests and on pushes to `main`.
 ### Gate a release candidate
 
 The committed floors pin the current release candidates: `composer.json` for the PHP
-packages (`middag-io/ui ^2.0.0-rc.5`, `middag-io/framework >=2.0.0-rc.7 <2.0.0-rc.10`, `middag-io/moodle ^2.0.0-rc.12`)
+packages (`middag-io/framework ^2.0.0-rc.12`, `middag-io/moodle ^2.0.0-rc.13`, `middag-io/ui ^2.0.0-rc.8`)
 and `ui/package.json` for `@middag-io/react`. To gate a candidate, run the
 workflow by hand with the candidate versions as inputs:
 
@@ -128,22 +137,42 @@ UI_CONSTRAINT=1.14.0-RC1 REACT_VERSION=0.50.0-rc.0 .github/scripts/apply-overrid
 composer install --no-dev && (cd ui && npm ci && npm run build)
 ```
 
-## Schema tooling
+## Schema
 
-- `classes/schema/Widget.php` declares the `local_middagboilerplate_widget`
+- `db/install.xml` is the install source, as in any Moodle plugin. Edit it
+  with Moodle's XMLDB editor (Site administration > Development > XMLDB
+  editor) and commit the file as the editor writes it.
+- `classes/schema/Widget.php` describes the `local_middagboilerplate_widget`
   table with the framework attributes `#[Table]` / `#[Column]` / `#[Key]` /
-  `#[Index]`.
-- `composer build:schema` runs `middag-dev-tools build:schema`, which reflects
-  every `#[Table]` class under `classes/schema/` and renders `db/install.xml`
-  (Moodle XMLDB). `composer check:schema` fails if the committed XML drifts
-  from the classes. Both need the `middag-dev-tools` binary on the `PATH`; it
-  is not a dependency of this plugin.
+  `#[Index]`, for typed use in code.
+- `tests/schema_install_xml_test.php` reads every `#[Table]` class with the
+  framework's `SchemaAttributeReader`, loads `db/install.xml` with Moodle's
+  XMLDB classes and fails on any difference (columns, keys, indexes). The
+  Messenger failure table is the one table without a class.
+
+To add a table, create it in the XMLDB editor, add the matching `#[Table]`
+class under `classes/schema/`, and run the tests.
+
+## Tests
+
+The PHPUnit suite needs a Moodle site (it loads Moodle's XMLDB classes and
+boots the kernel). With the plugin at `local/middagboilerplate` and Moodle's
+PHPUnit initialised (`admin/tool/phpunit/cli/init.php`):
 
 ```bash
-composer build:schema   # regenerate db/install.xml
-composer check:schema   # drift gate
+vendor/bin/phpunit --testsuite local_middagboilerplate_testsuite
 ```
 
-To add a table, drop another `#[Table]` class in `classes/schema/`, run
-`composer build:schema` and commit the regenerated `db/install.xml`. Never
-hand-edit the XML.
+| Test | What it proves |
+|------|----------------|
+| `tests/bootstrap_test.php` | The kernel and root shape: one instance per product, slots per product, the DI callback boots nothing, the status check, the build order, the warm and cold boot, `cache.app`, the failure table, the dump class, no `require_login()` |
+| `tests/route_contract_test.php` | Every `#[Route]` names its methods, names are unique, another method answers 405 with `Allow`, and every route declares its access (no route falls to the access default) |
+| `tests/schema_install_xml_test.php` | `#[Table]` classes equal `db/install.xml` |
+| `tests/oss_purity_test.php` | Only the public middag-io packages, namespaces and scripts |
+
+CI runs the suite on Moodle 4.5 and 5.3 through `moodle-plugin-ci`, then twice
+more in random order. The "OSS purity" step (`.github/scripts/oss-purity.php`)
+reads `composer.json` and `composer.lock` and fails on any `middag-io/*`
+package other than `middag-io/framework`, `middag-io/moodle` and
+`middag-io/ui`, and on a Composer script that runs a binary no locked package
+provides.
