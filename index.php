@@ -15,21 +15,17 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Front controller: every page of the plugin is routed by the middag-io/moodle kernel.
+ * Front controller: every page of the plugin is routed by the product kernel.
  *
- * /local/middagboilerplate/index.php        -> route "index"
- * /local/middagboilerplate/index.php/flash  -> route "flash"
+ * /local/middagboilerplate/index.php        -> route "boilerplate_index"
+ * /local/middagboilerplate/index.php/flash  -> route "boilerplate_flash"
  *
  * @package    local_middagboilerplate
  * @copyright  2026 MIDDAG <https://www.middag.com.br>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-// phpcs:ignore moodle.Files.RequireLogin.Missing -- login is enforced by the controller's #[Auth].
+// phpcs:ignore moodle.Files.RequireLogin.Missing -- access is declared on the routes and checked by the library's authenticator.
 require_once(__DIR__ . '/../../config.php');
-require_once(__DIR__ . '/lib.php');
 
-local_middagboilerplate_autoload();
-
-\local_middagboilerplate\app\Bootstrap::register();
-\Middag\Moodle\Runtime\Kernel::handle();
+\local_middagboilerplate\app\Kernel::handle();

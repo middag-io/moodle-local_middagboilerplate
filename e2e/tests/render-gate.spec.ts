@@ -23,6 +23,7 @@ import {
   readSchema,
   sharedPropsErrors,
   type InertiaPage,
+  type SharedProps,
 } from "./contract";
 
 const PAGE_PATH = "/local/middagboilerplate/index.php";
@@ -48,7 +49,7 @@ const INVALID_ERRORS = {
 };
 const INVALID_CONTRACT = "Invalid page contract.";
 
-const SHARED_KEYS = ["auth", "theme", "errors", "navigation"] as const;
+const SHARED_KEYS = ["auth", "theme", "errors", "csrfToken", "navigation"] as const;
 
 async function login(page: Page): Promise<void> {
   expect(ADMIN_PASS, "MOODLE_ADMIN_PASS must be set").not.toBe("");
@@ -121,11 +122,10 @@ test.describe("plugin page as a logged-in user", () => {
     const inertia = await embeddedPage(page);
     expectValidWire(inertia);
 
-    const props = inertia.props as {
-      auth: { name: string; capabilities: string[] };
-      navigation: { activeKey: string };
-    };
+    const props = inertia.props as unknown as SharedProps;
     expect(props.auth.name).toBe("Admin User");
+    expect(typeof props.csrfToken, "csrfToken is a string").toBe("string");
+    expect(props.csrfToken).not.toBe("");
     expect(props.auth.capabilities).toContain("local/middagboilerplate:view");
     expect(props.navigation.activeKey).toBe("boilerplate.pages.home");
 
@@ -159,12 +159,13 @@ test.describe("plugin page as a logged-in user", () => {
 
     const inertia = await embeddedPage(page);
     expectValidWire(inertia);
-    expect(inertia.props.flash).toEqual({ success: FLASH_MESSAGE });
+    expect((inertia.props as unknown as SharedProps).flash).toEqual({ success: [FLASH_MESSAGE] });
     await expectRendered(page);
     expect(browserErrors, "browser errors").toEqual([]);
 
     await page.reload();
-    expect((await embeddedPage(page)).props).not.toHaveProperty("flash");
+    // Consumed once: the next render carries no message (an absent or empty map).
+    expect((await embeddedPage(page)).props.flash ?? {}).toEqual({});
   });
 
   test("validation round trip: the kernel flashes field errors in the ui FormErrors shape", async ({ page, baseURL }) => {
@@ -178,7 +179,7 @@ test.describe("plugin page as a logged-in user", () => {
     // Hard checks on the non-empty errors slot, independent of the other props.
     expect(formErrorsErrors(inertia.props.errors), "errors vs ui $defs/FormErrors").toBe("");
     expect(inertia.props.errors).toEqual(INVALID_ERRORS);
-    expect(inertia.props.flash).toEqual({ error: INVALID_MESSAGE });
+    expect((inertia.props as unknown as SharedProps).flash).toEqual({ error: [INVALID_MESSAGE] });
     await expectRendered(page);
     expect(browserErrors, "browser errors").toEqual([]);
 

@@ -1,0 +1,169 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+namespace local_middagboilerplate;
+
+use local_middagboilerplate\app\Bootstrap;
+use local_middagboilerplate\app\Kernel;
+use Middag\Framework\Http\Security\AccessRequirementReader;
+use Middag\Framework\Http\Security\RouteAccessReport;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Event\RequestEvent;
+use Symfony\Component\HttpKernel\EventListener\RouterListener;
+use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
+use Symfony\Component\HttpKernel\HttpKernelInterface;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Routing\Matcher\UrlMatcher;
+use Symfony\Component\Routing\RequestContext;
+use Symfony\Component\Routing\RouteCollection;
+
+defined('MOODLE_INTERNAL') || die();
+
+/**
+ * Route contract of the plugin's controllers: every route names its methods,
+ * every name is unique, a wrong method answers 405 with Allow, and every
+ * route declares its access.
+ *
+ * @package    local_middagboilerplate
+ * @copyright  2026 MIDDAG <https://www.middag.com.br>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @coversNothing
+ */
+final class route_contract_test extends \advanced_testcase {
+    protected function setUp(): void {
+        parent::setUp();
+        $this->resetAfterTest();
+        Kernel::resetAll();
+    }
+
+    protected function tearDown(): void {
+        Kernel::resetAll();
+        parent::tearDown();
+    }
+
+    public function test_every_route_declares_its_methods(): void {
+        $missing = [];
+        foreach ($this->route_attributes() as $where => [$class, $route]) {
+            if ($route->methods === [] && $class->methods === []) {
+                $missing[] = $where;
+            }
+        }
+
+        $this->assertNotEmpty($this->route_attributes());
+        $this->assertSame([], $missing, '#[Route] without methods');
+    }
+
+    public function test_route_names_are_unique(): void {
+        $names = [];
+        foreach ($this->route_attributes() as [$class, $route]) {
+            $this->assertNotNull($route->name, 'every route is named');
+            $names[] = ($class->name ?? '') . $route->name;
+        }
+
+        $this->assertSame(array_values(array_unique($names)), $names);
+        $loaded = array_keys($this->routes()->all());
+        sort($loaded);
+        sort($names);
+        $this->assertSame($names, $loaded);
+        foreach ($loaded as $name) {
+            $this->assertStringStartsWith('boilerplate_', $name);
+        }
+    }
+
+    public function test_get_matches_and_another_method_is_405_with_allow(): void {
+        $routes = $this->routes();
+
+        foreach ($routes->all() as $name => $route) {
+            $match = (new UrlMatcher($routes, (new RequestContext())->setMethod('GET')))->match($route->getPath());
+            $this->assertSame($name, $match['_route']);
+
+            $request = Request::create($route->getPath(), 'POST');
+            $listener = new RouterListener(new UrlMatcher($routes, new RequestContext()), new RequestStack());
+            try {
+                $listener->onKernelRequest(new RequestEvent($this->http_kernel(), $request, HttpKernelInterface::MAIN_REQUEST));
+                $this->fail("POST {$route->getPath()} matched {$name}");
+            } catch (MethodNotAllowedHttpException $exception) {
+                $this->assertSame(Response::HTTP_METHOD_NOT_ALLOWED, $exception->getStatusCode());
+                $this->assertSame(implode(', ', $route->getMethods()), $exception->getHeaders()['Allow']);
+            }
+        }
+    }
+
+    public function test_no_route_depends_on_the_access_default(): void {
+        $rows = RouteAccessReport::fromRoutes($this->routes(), new AccessRequirementReader(), true, true);
+
+        $this->assertNotEmpty($rows);
+        foreach ($rows as $row) {
+            $this->assertFalse($row->dependsOnTheDefault(), "{$row->name} relies on the access default");
+            $this->assertSame('declared', $row->source, $row->name);
+            $this->assertSame('login+capability', $row->access, $row->name);
+            $this->assertSame(array_keys(Bootstrap::CAPABILITIES), $row->capabilities, $row->name);
+        }
+    }
+
+    /**
+     * The routes the kernel loaded from the controllers.
+     *
+     * @return RouteCollection
+     */
+    private function routes(): RouteCollection {
+        return Kernel::routing()->getRoutes();
+    }
+
+    /**
+     * Every method-level #[Route] of the controllers, with its class-level #[Route].
+     *
+     * @return array<string, array{0: Route, 1: Route}>
+     */
+    private function route_attributes(): array {
+        $found = [];
+        foreach (Bootstrap::CONTROLLERS as $controller) {
+            $reflection = new \ReflectionClass($controller);
+            $classroutes = $reflection->getAttributes(Route::class);
+            $classroute = $classroutes === [] ? new Route() : $classroutes[0]->newInstance();
+            foreach ($reflection->getMethods() as $method) {
+                foreach ($method->getAttributes(Route::class) as $attribute) {
+                    $found[$controller . '::' . $method->getName()] = [$classroute, $attribute->newInstance()];
+                }
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * A kernel the router listener can be handed; it is never called.
+     *
+     * @return HttpKernelInterface
+     */
+    private function http_kernel(): HttpKernelInterface {
+        return new class implements HttpKernelInterface {
+            /**
+             * Never called.
+             *
+             * @param Request $request
+             * @param int $type
+             * @param bool $catch
+             * @return Response
+             */
+            public function handle(Request $request, int $type = self::MAIN_REQUEST, bool $catch = true): Response {
+                throw new \LogicException('not called');
+            }
+        };
+    }
+}

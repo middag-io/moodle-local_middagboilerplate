@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * CI check: the plugin is installed and its generated schema created the table.
+ * CI check: the plugin is installed and db/install.xml created its tables.
  *
  * Usage: php check-install.php /path/to/moodle/config.php
  *
@@ -33,12 +33,14 @@ if (!$version) {
     fwrite(STDERR, "local_middagboilerplate is not installed.\n");
     exit(1);
 }
-if (!$DB->get_manager()->table_exists('local_middagboilerplate_widget')) {
-    fwrite(STDERR, "Table local_middagboilerplate_widget (db/install.xml) is missing.\n");
-    exit(1);
+foreach (['local_middagboilerplate_widget', 'local_middagboilerplate_failed'] as $table) {
+    if (!$DB->get_manager()->table_exists($table)) {
+        fwrite(STDERR, "Table {$table} (db/install.xml) is missing.\n");
+        exit(1);
+    }
 }
 
 // Proves the CI error log is wired: the gate's last step looks for this line.
 error_log('render-gate-marker: PHP error log is wired');
 
-echo "local_middagboilerplate {$version} installed; table local_middagboilerplate_widget exists.\n";
+echo "local_middagboilerplate {$version} installed; its tables exist.\n";

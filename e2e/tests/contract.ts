@@ -27,6 +27,21 @@ export const CONTRACT_VERSION = "2";
 
 export type JsonSchema = Record<string, unknown> & { "x-contract-version"?: string };
 
+/** Flash levels of the ui `$defs/FlashMessages`; each level carries a list of messages. */
+export type FlashLevel = "success" | "error" | "info" | "warning";
+
+/**
+ * Shared props the gate reads by name. Wire keys are camelCase, as the ui
+ * `$defs/SharedProps` declares them (`csrfToken`, not `csrf_token`).
+ */
+export type SharedProps = {
+  auth: { name: string; capabilities: string[] };
+  csrfToken: string;
+  errors: Record<string, string | string[]>;
+  flash?: Partial<Record<FlashLevel, string[]>>;
+  navigation: { activeKey: string };
+};
+
 export type InertiaPage = {
   component: string;
   props: Record<string, unknown> & { contract?: unknown };

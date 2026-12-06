@@ -24,10 +24,9 @@ use Middag\Framework\Database\Attribute\Table;
 /**
  * Example table authored as a typed schema descriptor.
  *
- * `composer build:schema` reflects this class (and any sibling `#[Table]`
- * class under classes/schema/) into db/install.xml via the middag-io dev-tools
- * — no hand-edited XMLDB. This is the whole point of the boilerplate: a plugin
- * declares its tables as typed classes and the install.xml is generated.
+ * db/install.xml, maintained with Moodle's XMLDB editor, stays the install
+ * source. This class describes the same table for typed use in code, and
+ * tests/schema_install_xml_test.php keeps the two equal.
  *
  * @package    local_middagboilerplate
  * @copyright  2026 MIDDAG <https://www.middag.com.br>

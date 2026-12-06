@@ -24,20 +24,14 @@
 
 defined('MOODLE_INTERNAL') || die();
 
+// Registers the Composer autoloader of the plugin; boots nothing.
+require_once(__DIR__ . '/vendor/autoload.php');
+
 /**
- * Load the plugin's Composer autoloader (middag-io/framework, moodle and ui).
+ * Status checks of the plugin: the library version check of its kernel.
  *
- * The middag-io/moodle kernel calls `{component}_autoload()` while booting, so
- * the name follows that convention. Safe to call more than once.
- *
- * @return void
+ * @return \core\check\check[]
  */
-function local_middagboilerplate_autoload(): void {
-    $autoload = __DIR__ . '/vendor/autoload.php';
-
-    if (!is_readable($autoload)) {
-        throw new \moodle_exception('missingdependencies', 'local_middagboilerplate');
-    }
-
-    require_once($autoload);
+function local_middagboilerplate_status_checks(): array {
+    return [new \Middag\Moodle\Runtime\MoodleLibraryVersionCheck(\local_middagboilerplate\app\Kernel::class)];
 }

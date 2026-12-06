@@ -1,0 +1,9 @@
+{
+    "name": "acme/fixture-plugin",
+    "scripts": {
+        "build:schema": "acme-schema-tool build --output=db/install.xml",
+        "check:schema": "@build:schema",
+        "lint": "acme-linter classes",
+        "test": "vendor/bin/phpunit && php -l lib.php"
+    }
+}

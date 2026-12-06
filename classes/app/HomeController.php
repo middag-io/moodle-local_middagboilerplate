@@ -18,7 +18,7 @@ namespace local_middagboilerplate\app;
 
 use Middag\Framework\Exception\MiddagValidationException;
 use Middag\Framework\Http\Attribute\Auth;
-use Middag\Framework\Http\Session\FlashBag;
+use Middag\Framework\Http\Inertia\InertiaResponse;
 use Middag\Moodle\Http\Controller\AbstractController;
 use Middag\Ui\Block\BlockBuilder;
 use Middag\Ui\Page\PageBuilder;
@@ -32,7 +32,7 @@ use Symfony\Component\Routing\Attribute\Route;
  * `index` answers with an Inertia response whose `contract` prop is a
  * middag-io/ui PageContract; the adapter adds the shared props (auth, theme,
  * flash, errors, navigation, ...) and @middag-io/react renders it. `flash`
- * leaves a message in the FlashBag and redirects back, so the next render
+ * leaves a message in the session's flash bag and redirects back, so the next render
  * carries a non-empty `flash` prop. `invalid` fails validation the way a form
  * action does, so the kernel flashes the field errors and redirects back
  * (303 to the referer): the next render carries a non-empty `errors` prop.
@@ -41,12 +41,13 @@ use Symfony\Component\Routing\Attribute\Route;
  * @copyright  2026 MIDDAG <https://www.middag.com.br>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-#[Auth(login: true)]
+#[Auth(login: true, capabilities: ['local/middagboilerplate:view'])]
+#[Route(name: 'boilerplate_')]
 final class HomeController extends AbstractController {
-    /** Route names, shared with the navigation registry. */
-    public const ROUTE_INDEX = 'index';
-    public const ROUTE_FLASH = 'flash';
-    public const ROUTE_INVALID = 'invalid';
+    /** Full route names (class prefix + action name), shared with the navigation registry. */
+    public const ROUTE_INDEX = 'boilerplate_index';
+    public const ROUTE_FLASH = 'boilerplate_flash';
+    public const ROUTE_INVALID = 'boilerplate_invalid';
 
     /** Inertia component name; ui/src/main.tsx renders it with ContractPage. */
     public const COMPONENT = 'Page';
@@ -67,12 +68,12 @@ final class HomeController extends AbstractController {
     ];
 
     /**
-     * Render the page contract.
+     * Render the page contract; the kernel turns it into the HTTP response.
      *
-     * @return Response
+     * @return InertiaResponse
      */
-    #[Route('/', name: self::ROUTE_INDEX, methods: ['GET'])]
-    public function index(): Response {
+    #[Route('/', name: 'index', methods: ['GET'])]
+    public function index(): InertiaResponse {
         $title = get_string('pagetitle', 'local_middagboilerplate');
         $this->setPageTitle($title);
         $this->setPageHeading($title);
@@ -85,15 +86,12 @@ final class HomeController extends AbstractController {
      *
      * @return Response
      */
-    #[Route('/flash', name: self::ROUTE_FLASH, methods: ['GET'])]
-    public function flash(): Response {
+    #[Route('/flash', name: 'flash', methods: ['GET'])]
+    public function leaveFlash(): Response {
         $this->handle();
 
-        $bag = $this->getService(FlashBag::class);
-        if (!$bag instanceof FlashBag) {
-            throw new \coding_exception('FlashBag is not registered in the container.');
-        }
-        $bag->add('success', self::FLASH_MESSAGE);
+        // The flash bag of the session the kernel attached to the request.
+        $this->flash('success', self::FLASH_MESSAGE);
 
         return $this->inertiaRedirect(self::ROUTE_INDEX);
     }
@@ -106,7 +104,7 @@ final class HomeController extends AbstractController {
      *
      * @return Response never returns normally
      */
-    #[Route('/invalid', name: self::ROUTE_INVALID, methods: ['GET'])]
+    #[Route('/invalid', name: 'invalid', methods: ['GET'])]
     public function invalid(): Response {
         $this->handle();
 

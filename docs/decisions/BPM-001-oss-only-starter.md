@@ -59,26 +59,26 @@ Symfony has no equivalent for the schema rules. Symfony applications leave table
 
 | Clause | Test (tests/ of the boilerplate) | State |
 |---|---|---|
-| 1 Only public `middag-io/*` packages | `tests/oss_purity_test.php`, `local_middagboilerplate\oss_purity_test::test_composer_json_and_lock_list_only_public_middag_packages` | planned |
-| 1 No reference to a `Middag\` namespace other than the three public ones | `local_middagboilerplate\oss_purity_test::test_sources_reference_only_listed_namespaces` | planned |
-| 2 No generator script in composer.json | `local_middagboilerplate\oss_purity_test::test_composer_json_declares_no_schema_scripts` | planned |
-| 3 Attributes equal install.xml | `tests/schema_install_xml_test.php`, `local_middagboilerplate\schema_install_xml_test::test_every_table_class_matches_install_xml` | planned |
-| 3 Table in XML without a class fails | `local_middagboilerplate\schema_install_xml_test::test_install_xml_has_no_table_without_a_class` | planned |
-| 3 Class without a table in XML fails | `local_middagboilerplate\schema_install_xml_test::test_mismatch_is_reported_for_a_class_missing_from_xml` | planned |
-| 4 No concrete facade and no generator code; only the product `Kernel` and the three slot classes exist | `local_middagboilerplate\oss_purity_test::test_no_domain_facade_or_generator_class_in_classes` | planned |
-| 5 CI step fails on a non-OSS package | `local_middagboilerplate\oss_purity_test::test_composer_scan_rejects_a_non_oss_package_fixture` | planned |
-| 5 CI step fails on a script that runs an unprovided binary and on the schema script names | `local_middagboilerplate\oss_purity_test::test_script_check_rejects_an_unprovided_binary_fixture` | planned |
-| 6 Kernel shape: `Kernel` extends the library's base kernel, every static entry reaches one instance created with the facade and Model slot classes, and a static entry on the base class throws | `tests/bootstrap_test.php`, `local_middagboilerplate\bootstrap_test::test_kernel_is_created_once_with_its_slots`, `local_middagboilerplate\bootstrap_test::test_kernel_slot_per_product` (the adapter's `KernelSlotPerProductTest` cases over this class) | planned |
-| 6 The `di_configuration` callback registers the exports and boots nothing | `local_middagboilerplate\bootstrap_test::test_di_callback_registers_without_booting` | planned |
-| 6 The status check callback returns the library version check built with the plugin's `Kernel::class`, and `build()` registers `InertiaRequestListener` with the plugin's configuration | `local_middagboilerplate\bootstrap_test::test_status_checks_returns_the_library_version_check`, `local_middagboilerplate\bootstrap_test::test_build_registers_the_inertia_listener` | planned |
-| 6 Build order, `KernelPasses` last | `local_middagboilerplate\bootstrap_test::test_build_registers_passes_last_and_compiles` | planned |
-| 6 Entries call only static methods of `Kernel` and no `db/*.php` file calls it | `local_middagboilerplate\bootstrap_test::test_entry_points_call_only_kernel` | planned |
-| 6 `build()` returns a `ContainerInterface` on the cold and the warm path | `local_middagboilerplate\bootstrap_test::test_build_returns_a_container_interface_cold_and_warm` | planned |
-| 6 The cache area binding defines `cache.app` over the component and area | `local_middagboilerplate\bootstrap_test::test_cache_app_is_bound_over_component_and_area` | planned |
-| 6 The failure table is in `db/install.xml` and passed to the `MoodleBootstrap` constructor | `local_middagboilerplate\bootstrap_test::test_failure_table_is_declared_and_passed_to_the_bootstrap` | planned |
-| 6 The dump goes through `MoodleContainerCache` | `local_middagboilerplate\bootstrap_test::test_dump_uses_the_cache_class` | planned |
-| 6 A second product's kernel in the same process leaves the boilerplate's container, facade slot and Model slot untouched | `local_middagboilerplate\bootstrap_test::test_a_second_product_does_not_share_slots` | planned |
-| 7 No `require_login()` call in plugin code | `local_middagboilerplate\bootstrap_test::test_plugin_code_does_not_call_require_login` | planned |
+| 1 Only public `middag-io/*` packages | `tests/oss_purity_test.php`, `local_middagboilerplate\oss_purity_test::test_composer_json_and_lock_list_only_public_middag_packages` | coded |
+| 1 No reference to a `Middag\` namespace other than the three public ones | `local_middagboilerplate\oss_purity_test::test_sources_reference_only_listed_namespaces` | coded |
+| 2 No generator script in composer.json | `local_middagboilerplate\oss_purity_test::test_composer_json_declares_no_schema_scripts` | coded |
+| 3 Attributes equal install.xml | `tests/schema_install_xml_test.php`, `local_middagboilerplate\schema_install_xml_test::test_every_table_class_matches_install_xml` | coded |
+| 3 Table in XML without a class fails | `local_middagboilerplate\schema_install_xml_test::test_install_xml_has_no_table_without_a_class` | coded |
+| 3 Class without a table in XML fails | `local_middagboilerplate\schema_install_xml_test::test_mismatch_is_reported_for_a_class_missing_from_xml` | coded |
+| 4 No concrete facade and no generator code; only the product `Kernel` and the three slot classes exist | `local_middagboilerplate\oss_purity_test::test_no_domain_facade_or_generator_class_in_classes` | coded |
+| 5 CI step fails on a non-OSS package | `local_middagboilerplate\oss_purity_test::test_composer_scan_rejects_a_non_oss_package_fixture` | coded |
+| 5 CI step fails on a script that runs an unprovided binary and on the schema script names | `local_middagboilerplate\oss_purity_test::test_script_check_rejects_an_unprovided_binary_fixture` | coded |
+| 6 Kernel shape: `Kernel` extends the library's base kernel, every static entry reaches one instance created with the facade and Model slot classes, and a static entry on the base class throws | `tests/bootstrap_test.php`, `local_middagboilerplate\bootstrap_test::test_kernel_is_created_once_with_its_slots`, `local_middagboilerplate\bootstrap_test::test_kernel_slot_per_product` (the adapter's `KernelSlotPerProductTest` cases over this class) | coded |
+| 6 The `di_configuration` callback registers the exports and boots nothing | `local_middagboilerplate\bootstrap_test::test_di_callback_registers_without_booting` | coded |
+| 6 The status check callback returns the library version check built with the plugin's `Kernel::class`, and `build()` registers `InertiaRequestListener` with the plugin's configuration | `local_middagboilerplate\bootstrap_test::test_status_checks_returns_the_library_version_check`, `local_middagboilerplate\bootstrap_test::test_build_registers_the_inertia_listener` | coded |
+| 6 Build order, `KernelPasses` last | `local_middagboilerplate\bootstrap_test::test_build_registers_passes_last_and_compiles` | coded |
+| 6 Entries call only static methods of `Kernel` and no `db/*.php` file calls it | `local_middagboilerplate\bootstrap_test::test_entry_points_call_only_kernel` | coded |
+| 6 `build()` returns a `ContainerInterface` on the cold and the warm path | `local_middagboilerplate\bootstrap_test::test_build_returns_a_container_interface_cold_and_warm` | coded |
+| 6 The cache area binding defines `cache.app` over the component and area | `local_middagboilerplate\bootstrap_test::test_cache_app_is_bound_over_component_and_area` | coded |
+| 6 The failure table is in `db/install.xml` and passed to the `MoodleBootstrap` constructor | `local_middagboilerplate\bootstrap_test::test_failure_table_is_declared_and_passed_to_the_bootstrap` | coded |
+| 6 The dump goes through `MoodleContainerCache` | `local_middagboilerplate\bootstrap_test::test_dump_uses_the_cache_class` | coded |
+| 6 A second product's kernel in the same process leaves the boilerplate's container, facade slot and Model slot untouched | `local_middagboilerplate\bootstrap_test::test_a_second_product_does_not_share_slots` | coded |
+| 7 No `require_login()` call in plugin code | `local_middagboilerplate\bootstrap_test::test_plugin_code_does_not_call_require_login` | coded |
 
 ## Consumer impact
 
