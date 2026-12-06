@@ -18,7 +18,7 @@
  * Version metadata for local_middagboilerplate.
  *
  * OSS boilerplate for the middag-io stack: an Inertia page rendered by
- * @middag-io/react, on a product kernel built from the public packages only.
+ * @middag-io/react, on a plugin kernel built from the public packages only.
  *
  * @package    local_middagboilerplate
  * @copyright  2026 MIDDAG <https://www.middag.com.br>

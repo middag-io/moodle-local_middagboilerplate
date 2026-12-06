@@ -9,14 +9,14 @@ with no proprietary code:
    Inertia response by [`middag-io/moodle`](https://packagist.org/packages/middag-io/moodle)
    on top of [`middag-io/framework`](https://packagist.org/packages/middag-io/framework),
    and rendered by [`@middag-io/react`](https://www.npmjs.com/package/@middag-io/react).
-2. **A product kernel of its own.** `Kernel` extends the library's base
+2. **A plugin kernel of its own.** `Kernel` extends the library's base
    kernel and `Bootstrap` is the plugin's composition root, in the shape
-   `middag-io/moodle` documents for a product.
+   `middag-io/moodle` documents for a plugin.
 3. **Typed table descriptors.** Tables declared as `#[Table]` classes, kept
    equal to `db/install.xml` (maintained with Moodle's XMLDB editor) by a
    PHPUnit test.
 
-Nothing product-specific, no proprietary references.
+Nothing specific to a proprietary plugin, no proprietary references.
 
 ## Quickstart
 
@@ -76,9 +76,9 @@ in production as is.
 - **Maintainers of the middag-io libraries.** CI renders the page in Moodle 4.5
   and 5.3 and checks the wire contract. It is a release gate for `middag-io/ui`.
 
-## One product, one kernel
+## One plugin, one kernel
 
-The plugin is a product: it owns its `Kernel` class, its container (dumped
+The plugin owns its `Kernel` class, its container (dumped
 under Moodle's local cache directory), its facade slot and its Model slot.
 Another framework-based plugin on the same site runs its own kernel in the
 same request and reads nothing of this one, as long as both use the same
@@ -102,8 +102,8 @@ All packages are public on Packagist and npm. No private Composer auth is needed
 | Piece | File | Role |
 |-------|------|------|
 | Front controllers | `index.php`, `ajax.php` | `config.php`, then `Kernel::handle()`; both reach every route of the plugin's router; no `require_login()`: access is declared on the routes. Writes that ride the Moodle session (cookie login, sesskey) go through these entries, not through Moodle's native router `r.php`, which is for reads: from Moodle 4.5.17 and 5.3.2 on, core refuses a mutating request on `r.php` without the `X-Moodle-Sesskey` header |
-| Product kernel | `classes/app/Kernel.php` | `final class Kernel extends Middag\Moodle\Runtime\Kernel`: names the component, `ProductFacade`, `ProductModel` and `Bootstrap::build(...)`; the first static call boots it |
-| Slot classes | `classes/app/ProductFacade.php`, `ProductHookFacade.php`, `ProductModel.php` | The product's own facade slot, the framework hook facade in that slot, and the Model base with `OwnsModelSlot` |
+| Plugin kernel | `classes/app/Kernel.php` | `final class Kernel extends Middag\Moodle\Runtime\Kernel`: names the component, `PluginFacade`, `PluginModel` and `Bootstrap::build(...)`; the first static call boots it |
+| Slot classes | `classes/app/PluginFacade.php`, `PluginHookFacade.php`, `PluginModel.php` | The plugin's own facade slot, the framework hook facade in that slot, and the Model base with `OwnsModelSlot` |
 | Composition root | `classes/app/Bootstrap.php` | `build()`: on a warm boot the container `MoodleContainerCache` dumped; on a cold one `FrameworkDefaults`, `MoodleBootstrap` with the failure table, the Inertia configuration (mount id), `cache.app` over the plugin's MUC area, service discovery over `classes/`, `KernelPasses` last, compile and dump. `exportToMoodleDi()` is the `di_configuration` callback of `db/hooks.php` and boots nothing |
 | Controller | `classes/app/HomeController.php` | `#[Auth(login: true)]` and the name prefix `boilerplate_` on the class. `index` (GET `/`) returns `inertia('Page', ['contract' => PageContract])`; `flash` (POST `/flash`) leaves a flash message and answers 303; `invalid` (POST `/invalid`) fails validation, so the kernel flashes field errors and redirects back to the referer; `queue` (POST `/queue`, also `:manage`) dispatches the example command to the queue, stamped with the current user |
 | API | `ajax.php`, `classes/app/ApiController.php` | `AbstractApiController`: GET `/api/status` and POST `/api/echo` (`#[MapRequestPayload]`), JSON only |
@@ -221,7 +221,7 @@ vendor/bin/phpunit --testsuite local_middagboilerplate_testsuite
 
 | Test | What it proves |
 |------|----------------|
-| `tests/bootstrap_test.php` | The kernel and root shape: one instance per product, slots per product, the DI callback boots nothing, the status check, the build order, the warm and cold boot, `cache.app`, the failure table, the dump class, no `require_login()` |
+| `tests/bootstrap_test.php` | The kernel and root shape: one instance per plugin, slots per plugin, the DI callback boots nothing, the status check, the build order, the warm and cold boot, `cache.app`, the failure table, the dump class, no `require_login()` |
 | `tests/route_contract_test.php` | Every `#[Route]` names its methods, names are unique, another method answers 405 with `Allow`, and every route declares its access (no route falls to the access default) |
 | `tests/schema_install_xml_test.php` | `#[Table]` classes equal `db/install.xml` |
 | `tests/oss_purity_test.php` | Only the public middag-io packages, namespaces (any letter case) and scripts |

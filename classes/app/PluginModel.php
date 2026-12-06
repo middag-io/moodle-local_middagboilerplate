@@ -16,22 +16,16 @@
 
 namespace local_middagboilerplate\app;
 
-use Middag\Framework\Kernel\Facade\AbstractFacade;
+use Middag\Framework\Persistence\Model;
+use Middag\Framework\Persistence\OwnsModelSlot;
 
 /**
- * Facade base of the product: its facades resolve through this slot only.
+ * Model base of the plugin: its models read its own connection.
  *
  * @package    local_middagboilerplate
  * @copyright  2026 MIDDAG <https://www.middag.com.br>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-abstract class ProductFacade extends AbstractFacade {
-    /**
-     * The slot this product's facades share.
-     *
-     * @return string
-     */
-    protected static function facadeSlot(): string {
-        return self::class;
-    }
+abstract class PluginModel extends Model {
+    use OwnsModelSlot;
 }

@@ -57,7 +57,7 @@ use Symfony\Component\Routing\RouteCollection;
  * Composition root of the plugin on top of the OSS stack only.
  *
  * The library ships no composition root: this class is the plugin's own. The
- * product {@see Kernel} names {@see self::build()} as its builder and calls it
+ * plugin {@see Kernel} names {@see self::build()} as its builder and calls it
  * once, on the first boot of a request. On a warm boot the container comes
  * from the dump that MoodleContainerCache wrote under Moodle's local cache
  * directory; on a cold boot it is built, compiled and dumped.
@@ -101,7 +101,7 @@ final class Bootstrap {
      */
     public const DISCOVERY_EXCLUDE = [
         ...ServiceDiscovery::DEFAULT_EXCLUDE,
-        'app/{Kernel,Bootstrap,ProductFacade,ProductHookFacade,ProductModel,NavigationRegistry}.php',
+        'app/{Kernel,Bootstrap,PluginFacade,PluginHookFacade,PluginModel,NavigationRegistry}.php',
         'schema',
         'check',
         'privacy',
@@ -183,7 +183,7 @@ final class Bootstrap {
             failureTransport: MoodleFailureTransport::NAME,
             routing: [ExampleCommand::class => [self::QUEUE]],
         ));
-        $facades = FrameworkDefaults::register($builder, [ProductHookFacade::class], false);
+        $facades = FrameworkDefaults::register($builder, [PluginHookFacade::class], false);
         $builder->register(MoodleCapabilityMap::class, MoodleCapabilityMap::class)->setArguments([self::CAPABILITIES]);
         $bootstrap = new MoodleBootstrap(self::COMPONENT, failureTable: self::FAILURE_TABLE);
         $bootstrap->configure($builder);

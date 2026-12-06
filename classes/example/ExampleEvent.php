@@ -20,7 +20,7 @@ namespace local_middagboilerplate\example;
 /**
  * Example: an event the plugin dispatches through its own kernel.
  *
- * `Kernel::dispatch(new ExampleEvent(...))` sends it to the product's event
+ * `Kernel::dispatch(new ExampleEvent(...))` sends it to the plugin's event
  * dispatcher, which calls every `#[AsEventListener]` for this class
  * ({@see ExampleEventListener}). The dispatcher lives in the plugin's
  * container: it does not reach Moodle's events or hooks, and another plugin's

@@ -38,9 +38,9 @@ final class oss_purity_test extends \advanced_testcase {
 
     /** The only facade and Model classes the starter ships. */
     private const SLOT_CLASSES = [
-        app\ProductFacade::class,
-        app\ProductHookFacade::class,
-        app\ProductModel::class,
+        app\PluginFacade::class,
+        app\PluginHookFacade::class,
+        app\PluginModel::class,
     ];
 
     public function test_composer_json_and_lock_list_only_public_middag_packages(): void {
@@ -94,7 +94,7 @@ final class oss_purity_test extends \advanced_testcase {
                 $offenders[] = $class;
             }
         }
-        $this->assertSame([], $offenders, 'Only the product Kernel and its three slot classes may extend a facade or Model base.');
+        $this->assertSame([], $offenders, 'Only the plugin Kernel and its three slot classes may extend a facade or Model base.');
 
         // No code that turns attributes into XML or XML into attributes.
         foreach (glob(self::ROOT . '/classes/{,*/}*.php', GLOB_BRACE) as $file) {
