@@ -36,6 +36,9 @@ require_once($CFG->dirroot . '/user/lib.php');
 $username = getenv('MOODLE_NOCAP_USER') ?: throw new InvalidArgumentException('Set MOODLE_NOCAP_USER.');
 $password = getenv('MOODLE_NOCAP_PASS') ?: throw new InvalidArgumentException('Set MOODLE_NOCAP_PASS.');
 $system = context_system::instance();
+// A fixture, not plugin code: Moodle 5.3 reports a deprecation from user_create_user()
+// through debugging(), which would trip the gate's PHP error check.
+$CFG->debug = 0;
 
 $userid = (int) $DB->get_field('user', 'id', ['username' => $username, 'mnethostid' => $CFG->mnet_localhost_id]);
 if ($userid === 0) {
