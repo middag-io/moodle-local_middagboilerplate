@@ -24,12 +24,20 @@ if (is_readable(__DIR__ . '/../../vendor/autoload.php')) {
 }
 
 use core\hook\di_configuration;
+use local_middagboilerplate\example\ExampleCommand;
+use local_middagboilerplate\privacy\failed_message_repository;
+use local_middagboilerplate\task\example_queue_task;
+use Middag\Framework\Bus\DependencyInjection\MessengerConfigurator;
+use Middag\Framework\Bus\DependencyInjection\MessengerDefinitions;
+use Middag\Framework\Bus\DependencyInjection\MessengerOptions;
+use Middag\Framework\Bus\DependencyInjection\TransportOptions;
 use Middag\Framework\Http\Inertia\InertiaConfiguration;
 use Middag\Framework\Kernel\Container\HostVisibilityPass;
 use Middag\Framework\Kernel\Container\KernelPasses;
 use Middag\Framework\Kernel\FrameworkDefaults;
 use Middag\Framework\Kernel\ServiceDiscovery;
 use Middag\Framework\Shared\Util\Environment;
+use Middag\Moodle\Bus\MoodleFailureTransport;
 use Middag\Moodle\Cache\MoodleMucAdapter;
 use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Http\Inertia\MoodleInertiaBootstrap;
@@ -40,7 +48,6 @@ use Middag\Moodle\Runtime\MoodleContainerCache;
 use Middag\Moodle\Security\MoodleCapabilityMap;
 use Middag\Moodle\Support\DiBridgeSupport;
 use Middag\Ui\Navigation\Contract\NavigationRegistryInterface;
-use local_middagboilerplate\privacy\failed_message_repository;
 use Psr\Container\ContainerInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Reference;
@@ -69,6 +76,9 @@ final class Bootstrap {
     /** Messenger failure table, declared in db/install.xml. */
     public const FAILURE_TABLE = 'local_middagboilerplate_failed';
 
+    /** Name of the queue transport, stored as adhoc tasks of {@see example_queue_task}. */
+    public const QUEUE = 'async';
+
     /** MUC area behind `cache.app`, declared in db/caches.php. */
     public const CACHE_AREA = 'app';
 
@@ -78,14 +88,15 @@ final class Bootstrap {
     ];
 
     /** Controllers whose #[Route] attributes are loaded into the router. */
-    public const CONTROLLERS = [HomeController::class];
+    public const CONTROLLERS = [HomeController::class, ApiController::class];
 
     /**
      * Paths under classes/ that never become services: the framework's default
      * exclusions, the kernel and its slot classes, this root, the schema
      * descriptors, the navigation registry (registered with a factory below)
-     * and the classes Moodle instantiates or calls itself (status checks, the
-     * privacy provider and its repository, registered below).
+     * the classes Moodle instantiates or calls itself (status checks, tasks,
+     * the privacy provider and its repository, registered below) and the
+     * example value objects (an event and a request body).
      */
     public const DISCOVERY_EXCLUDE = [
         ...ServiceDiscovery::DEFAULT_EXCLUDE,
@@ -93,6 +104,8 @@ final class Bootstrap {
         'schema',
         'check',
         'privacy',
+        'task',
+        'example/{ExampleEvent,EchoRequest}.php',
     ];
 
     /**
@@ -157,7 +170,18 @@ final class Bootstrap {
         $builder->register(RouterInterface::class)->setSynthetic(true)->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
         $builder->register(RouteCollection::class)->setSynthetic(true)->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
 
-        // 2. Framework defaults, then the Moodle bindings, which replace a default by id.
+        // 2. The queue (example), then the framework defaults, then the Moodle
+        // bindings, which replace a default by id. The example command goes to
+        // an adhoc-task transport; a failed one ends in the failure table.
+        MessengerDefinitions::register($builder);
+        MessengerConfigurator::configure($builder, new MessengerOptions(
+            transports: [
+                self::QUEUE => new TransportOptions(dsn: 'moodle-adhoc://' . self::QUEUE, options: ['task' => example_queue_task::class]),
+                MoodleFailureTransport::NAME => new TransportOptions(dsn: 'moodle-failed://default'),
+            ],
+            failureTransport: MoodleFailureTransport::NAME,
+            routing: [ExampleCommand::class => [self::QUEUE]],
+        ));
         $facades = FrameworkDefaults::register($builder, [ProductHookFacade::class], false);
         $builder->register(MoodleCapabilityMap::class, MoodleCapabilityMap::class)->setArguments([self::CAPABILITIES]);
         $bootstrap = new MoodleBootstrap(self::COMPONENT, failureTable: self::FAILURE_TABLE);

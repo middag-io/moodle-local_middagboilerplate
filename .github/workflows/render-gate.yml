@@ -246,6 +246,9 @@ jobs:
       MOODLE_URL: http://127.0.0.1:8000
       MOODLE_ADMIN_USER: admin
       MOODLE_ADMIN_PASS: Gate-Admin-1
+      # A logged-in user without the plugin's view capability (seed-gate-user.php).
+      MOODLE_NOCAP_USER: gatenocap
+      MOODLE_NOCAP_PASS: Gate-NoCap-1
     steps:
       # The service publishes its port on a random host port.
       - name: Export the database port and work directories
@@ -389,6 +392,7 @@ jobs:
           php "$script" --agree-license --adminuser="$MOODLE_ADMIN_USER" --adminpass="$MOODLE_ADMIN_PASS" \
             --adminemail=admin@example.com --fullname='Render gate' --shortname=gate
           php "$GITHUB_WORKSPACE/plugin/.github/scripts/check-install.php" "$MOODLE_DIR/config.php"
+          php "$GITHUB_WORKSPACE/plugin/.github/scripts/seed-gate-user.php" "$MOODLE_DIR/config.php"
 
       # php-fpm + nginx, the serving path Moodle documents. The PHP built-in
       # server (php -S) segfaulted in execute_ex on PHP 8.4 (arm64) in about
@@ -399,7 +403,7 @@ jobs:
       # A worker that crashes leaves a core file in $CORE_DIR (rlimit_core in
       # php-fpm.conf, kernel.core_pattern below); the backtrace step reads it
       # with gdb when the job fails. The original core_pattern is restored at
-      # the end, since self-hosted runners keep it across jobs.
+      # the end, for a runner that keeps it across jobs.
       - name: Start php-fpm and nginx
         env:
           PHP_VERSION: ${{ matrix.php }}
@@ -510,8 +514,8 @@ jobs:
           docker logs "nginx-${GITHUB_RUN_ID}-${GITHUB_JOB}-${{ strategy.job-index }}" >&2 || true
           exit 1
 
-      # The persistent self-hosted runners run unattended-upgrades, which can
-      # hold the dpkg lock; wait for it instead of failing.
+      # A runner that runs unattended-upgrades can hold the dpkg lock; wait for
+      # it instead of failing.
       - name: Install Playwright and Chromium
         working-directory: plugin/e2e
         run: |
@@ -525,6 +529,19 @@ jobs:
           CI: 'true'
         run: npx playwright test
 
+      # The gate posted to the queue route once. Moodle's own CLI runner then
+      # executes the adhoc task, in the plugin's kernel, exactly once; the
+      # scheduled task projected from #[RecurringCommand] is registered.
+      - name: Cron runs the queued example command once
+        working-directory: moodle
+        run: |
+          check="$GITHUB_WORKSPACE/plugin/.github/scripts/check-cron.php"
+          php "$check" "$MOODLE_DIR/config.php" queued
+          script=admin/cli/adhoc_task.php
+          [ -f "$script" ] || script=public/admin/cli/adhoc_task.php
+          php "$script" --execute
+          php "$check" "$MOODLE_DIR/config.php" ran
+
       - name: No PHP errors from the plugin or its libraries
         if: always()
         run: |
@@ -536,10 +553,11 @@ jobs:
           fi
           echo "PHP error log: $(wc -l < "$PHP_ERROR_LOG") line(s)"
           # The libraries log expected outcomes (a validation failure that
-          # redirects back) at info or notice; those entries, with their stack
-          # trace lines, are not errors.
+          # redirects back, a 401 or 403 refusal) at info or notice, and the
+          # CSRF refusals the gate provokes on purpose at warning; those
+          # entries, with their stack trace lines, are not errors.
           if grep -v 'render-gate-marker' "$PHP_ERROR_LOG" \
-            | awk '/^\[/ { quiet = ($0 ~ /^\[[^]]*\] \[middag\.(debug|info|notice)\]/) } !quiet' \
+            | awk '/^\[/ { quiet = ($0 ~ /^\[[^]]*\] \[middag\.(debug|info|notice)\]/ || $0 ~ /^\[[^]]*\] \[middag\.warning\] Uncaught PHP Exception Middag\\Framework\\Exception\\MiddagCsrfTokenMismatchException: /) } !quiet' \
             | grep -E 'PHP (Fatal|Warning|Parse)|middagboilerplate|middag-io'; then
             echo "::error::PHP errors logged while the gate ran (see above)"
             exit 1

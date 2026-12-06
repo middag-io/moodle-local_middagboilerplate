@@ -17,6 +17,12 @@
 
 namespace local_middagboilerplate\privacy;
 
+// Registers the Composer autoloader of the plugin: Moodle's privacy manager
+// loads this class without lib.php. get_metadata() needs nothing from vendor/.
+if (is_readable(__DIR__ . '/../../vendor/autoload.php')) {
+    require_once(__DIR__ . '/../../vendor/autoload.php');
+}
+
 use core_privacy\local\metadata\collection;
 use core_privacy\local\request\approved_contextlist;
 use core_privacy\local\request\approved_userlist;

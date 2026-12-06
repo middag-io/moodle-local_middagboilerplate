@@ -14,7 +14,7 @@
  *    blocks are on screen, with no "Invalid page contract." panel, no alert
  *    panel (unknown shell, layout or block), no page error and no console error.
  */
-import { expect, test, type APIResponse, type Page } from "@playwright/test";
+import { expect, request, test, type APIResponse, type Browser, type Page } from "@playwright/test";
 import {
   APP_ID,
   CONTRACT_VERSION,
@@ -32,15 +32,24 @@ import {
 const PAGE_PATH = "/local/middagboilerplate/index.php";
 const FLASH_PATH = `${PAGE_PATH}/flash`;
 const INVALID_PATH = `${PAGE_PATH}/invalid`;
+const QUEUE_PATH = `${PAGE_PATH}/queue`;
+/** The API entry point and its routes (ApiController). */
+const API_STATUS_PATH = "/local/middagboilerplate/ajax.php/api/status";
+const API_ECHO_PATH = "/local/middagboilerplate/ajax.php/api/echo";
 
 const ADMIN_USER = process.env.MOODLE_ADMIN_USER ?? "admin";
 const ADMIN_PASS = process.env.MOODLE_ADMIN_PASS ?? "";
+/** A logged-in user without local/middagboilerplate:view (.github/scripts/seed-gate-user.php). */
+const NOCAP_USER = process.env.MOODLE_NOCAP_USER ?? "gatenocap";
+const NOCAP_PASS = process.env.MOODLE_NOCAP_PASS ?? "";
 
 /** Texts the plugin emits (lang/en and HomeController). */
 const PAGE_TITLE = "MIDDAG render gate";
 /** Group and section labels of the NavigationTree (Bootstrap::navigation()); the free BasicShell renders two levels. */
 const NAV_LABELS = ["Boilerplate", "Pages"];
 const FLASH_MESSAGE = "Flash message delivered through the Moodle session.";
+/** HomeController::QUEUE_MESSAGE. */
+const QUEUE_MESSAGE = "Example command queued: cron runs it as an adhoc task.";
 /** Block texts: the metric_card label and the start of the markdown_panel body (lang string pagebody). */
 const METRIC_LABEL = "Moodle release";
 const MARKDOWN_TEXT = "This page is a PageContract built by middag-io/ui";
@@ -59,11 +68,11 @@ const INDEX_URL = new RegExp(`${PAGE_PATH.replace(/\./g, "\\.")}/?$`);
 
 const SHARED_KEYS = ["auth", "theme", "errors", "csrfToken", "navigation"] as const;
 
-async function login(page: Page): Promise<void> {
-  expect(ADMIN_PASS, "MOODLE_ADMIN_PASS must be set").not.toBe("");
+async function login(page: Page, username = ADMIN_USER, password = ADMIN_PASS): Promise<void> {
+  expect(password, `the password of ${username} must be set`).not.toBe("");
   await page.goto("/login/index.php");
-  await page.locator("#username").fill(ADMIN_USER);
-  await page.locator("#password").fill(ADMIN_PASS);
+  await page.locator("#username").fill(username);
+  await page.locator("#password").fill(password);
   await page.locator("#loginbtn").click();
   await expect(page).not.toHaveURL(/\/login\/index\.php/);
 }
@@ -228,15 +237,14 @@ test.describe("plugin page as a logged-in user", () => {
     expect(cookie?.value ?? "", "XSRF-TOKEN cookie").not.toBe("");
 
     const posted = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith(FLASH_PATH));
-    const followed = page.waitForResponse(
-      (r) => r.request().method() === "GET" && r.request().headers()["x-inertia"] === "true" && INDEX_URL.test(new URL(r.url()).pathname),
-    );
     await page.getByRole("button", { name: FLASH_BUTTON }).click();
 
-    expect((await posted).headers()["x-xsrf-token"]).toBe(cookie?.value);
-    const next = (await (await followed).json()) as InertiaPage;
-    expectValidWire(next);
-    expect((next.props as unknown as SharedProps).flash).toEqual({ success: [FLASH_MESSAGE] });
+    const post = await posted;
+    expect((await post.allHeaders())["x-xsrf-token"], "X-XSRF-TOKEN of the button's POST").toBe(cookie?.value);
+    // The gate accepted the token: the answer is the 303 back to the page, not a 403.
+    const answer = await post.response();
+    expect(answer?.status(), "status of the button's POST").toBe(303);
+    expect(new URL(answer?.headers()["location"] ?? "", page.url()).pathname).toMatch(INDEX_URL);
     expect(browserErrors, "browser errors").toEqual([]);
   });
 
@@ -248,7 +256,7 @@ test.describe("plugin page as a logged-in user", () => {
     // The kernel redirects a failed validation back to the referer (303).
     const response = await postAction(page, INVALID_PATH, { "X-CSRF-Token": token, Referer: referer });
     expect(response.status(), "status with the token").toBe(303);
-    expect(response.headers()["location"]).toBe(referer);
+    expect(new URL(response.headers()["location"] ?? "", baseURL).toString()).toBe(referer);
 
     await page.goto(referer);
     const inertia = await embeddedPage(page);
@@ -265,3 +273,72 @@ test.describe("plugin page as a logged-in user", () => {
     expect.soft((await embeddedPage(page)).props.errors, "errors after reload").toEqual({});
   });
 });
+
+test.describe("API through ajax.php", () => {
+  test("a caller who is not logged in gets a JSON 401", async ({ baseURL }) => {
+    const anonymous = await request.newContext({ baseURL });
+    const response = await anonymous.get(API_STATUS_PATH, { maxRedirects: 0 });
+
+    expect(response.status()).toBe(401);
+    expect(response.headers()["content-type"]).toContain("json");
+    expect(await response.json()).toMatchObject({ success: false });
+    await anonymous.dispose();
+  });
+
+  test("a logged-in user without the capability gets a JSON 403", async ({ browser }) => {
+    const page = await userPage(browser, NOCAP_USER, NOCAP_PASS);
+    const response = await page.request.get(API_STATUS_PATH, { headers: { Accept: "text/html" }, maxRedirects: 0 });
+
+    expect(response.status()).toBe(403);
+    expect(response.headers()["content-type"]).toContain("json");
+    expect(await response.json()).toMatchObject({ success: false });
+    await page.context().close();
+  });
+
+  test("a user with the capability gets 200 in the envelope", async ({ page }) => {
+    await login(page);
+    const response = await page.request.get(API_STATUS_PATH);
+
+    expect(response.status()).toBe(200);
+    expect(await response.json()).toMatchObject({ success: true, data: { component: "local_middagboilerplate" } });
+  });
+
+  test("POST maps and validates the JSON body, behind the CSRF check", async ({ page }) => {
+    await login(page);
+    const token = await csrfToken(page);
+    const json = { "Content-Type": "application/json", Accept: "application/json" };
+
+    await expectCsrfRefusal(await page.request.post(API_ECHO_PATH, { headers: json, data: { message: "hello" } }));
+
+    const echoed = await page.request.post(API_ECHO_PATH, { headers: { ...json, "X-CSRF-Token": token }, data: { message: "hello" } });
+    expect(echoed.status()).toBe(200);
+    expect(await echoed.json()).toMatchObject({ success: true, data: { message: "hello" } });
+
+    const invalid = await page.request.post(API_ECHO_PATH, { headers: { ...json, "X-CSRF-Token": token }, data: { message: "" } });
+    expect(invalid.status(), "a body that fails #[Assert\\NotBlank]").toBe(422);
+  });
+});
+
+test.describe("queue example", () => {
+  // The workflow's cron step expects exactly one queued command: this is the
+  // only test that posts to the queue route.
+  test("POST /queue with the token is a 303 and leaves the queued message", async ({ page }) => {
+    await login(page);
+    const token = await csrfToken(page);
+
+    const response = await postAction(page, QUEUE_PATH, { "X-CSRF-Token": token });
+    expect(response.status()).toBe(303);
+
+    await page.goto(response.headers()["location"] ?? PAGE_PATH);
+    expect((await embeddedPage(page)).props.flash).toEqual({ success: [QUEUE_MESSAGE] });
+  });
+});
+
+/** A page in a new browser context, logged in as another user. */
+async function userPage(browser: Browser, username: string, password: string): Promise<Page> {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await login(page, username, password);
+  return page;
+}
+

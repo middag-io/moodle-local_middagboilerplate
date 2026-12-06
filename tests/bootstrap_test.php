@@ -168,12 +168,14 @@ final class bootstrap_test extends \advanced_testcase {
     }
 
     public function test_entry_points_call_only_kernel(): void {
-        $index = $this->code(self::ROOT . '/index.php');
-        preg_match_all('/([\\\\\w]+)::(\w+)\(/', $index, $calls, PREG_SET_ORDER);
-        $this->assertNotEmpty($calls);
-        foreach ($calls as [, $class, $method]) {
-            $this->assertSame('\\local_middagboilerplate\\app\\Kernel', $class);
-            $this->assertContains($method, ['handle', 'get', 'decideForAction']);
+        foreach (['index.php', 'ajax.php'] as $entry) {
+            $code = $this->code(self::ROOT . '/' . $entry);
+            preg_match_all('/([\\\\\w]+)::(\w+)\(/', $code, $calls, PREG_SET_ORDER);
+            $this->assertNotEmpty($calls, $entry);
+            foreach ($calls as [, $class, $method]) {
+                $this->assertSame('\\local_middagboilerplate\\app\\Kernel', $class, $entry);
+                $this->assertContains($method, ['handle', 'get', 'decideForAction'], $entry);
+            }
         }
 
         $lib = $this->code(self::ROOT . '/lib.php');
@@ -259,7 +261,7 @@ final class bootstrap_test extends \advanced_testcase {
     }
 
     public function test_plugin_code_does_not_call_require_login(): void {
-        $files = [self::ROOT . '/index.php', self::ROOT . '/lib.php', ...glob(self::ROOT . '/db/*.php')];
+        $files = [self::ROOT . '/index.php', self::ROOT . '/ajax.php', self::ROOT . '/lib.php', ...glob(self::ROOT . '/db/*.php')];
         $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(self::ROOT . '/classes', \FilesystemIterator::SKIP_DOTS));
         foreach ($iterator as $file) {
             if ($file->getExtension() === 'php') {
