@@ -535,7 +535,10 @@ jobs:
             exit 1
           fi
           echo "PHP error log: $(wc -l < "$PHP_ERROR_LOG") line(s)"
-          if grep -v 'render-gate-marker' "$PHP_ERROR_LOG" | grep -E 'PHP (Fatal|Warning|Parse)|middagboilerplate|middag-io'; then
+          # The libraries log expected outcomes (a validation failure that
+          # redirects back) at info or notice; those lines are not errors.
+          if grep -v 'render-gate-marker' "$PHP_ERROR_LOG" | grep -v -E '^\[[^]]*\] \[middag\.(debug|info|notice)\]' \
+            | grep -E 'PHP (Fatal|Warning|Parse)|middagboilerplate|middag-io'; then
             echo "::error::PHP errors logged while the gate ran (see above)"
             exit 1
           fi
