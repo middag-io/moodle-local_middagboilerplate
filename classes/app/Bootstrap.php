@@ -33,12 +33,14 @@ use Middag\Framework\Shared\Util\Environment;
 use Middag\Moodle\Cache\MoodleMucAdapter;
 use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Http\Inertia\MoodleInertiaBootstrap;
+use Middag\Moodle\Privacy\Contract\PrivacyRepositoryInterface;
 use Middag\Moodle\Runtime\Loader\FacadeLoader;
 use Middag\Moodle\Runtime\MoodleBootstrap;
 use Middag\Moodle\Runtime\MoodleContainerCache;
 use Middag\Moodle\Security\MoodleCapabilityMap;
 use Middag\Moodle\Support\DiBridgeSupport;
 use Middag\Ui\Navigation\Contract\NavigationRegistryInterface;
+use local_middagboilerplate\privacy\failed_message_repository;
 use Psr\Container\ContainerInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Reference;
@@ -82,13 +84,15 @@ final class Bootstrap {
      * Paths under classes/ that never become services: the framework's default
      * exclusions, the kernel and its slot classes, this root, the schema
      * descriptors, the navigation registry (registered with a factory below)
-     * and the classes Moodle instantiates itself (status checks).
+     * and the classes Moodle instantiates or calls itself (status checks, the
+     * privacy provider and its repository, registered below).
      */
     public const DISCOVERY_EXCLUDE = [
         ...ServiceDiscovery::DEFAULT_EXCLUDE,
         'app/{Kernel,Bootstrap,ProductFacade,ProductHookFacade,ProductModel,NavigationRegistry}.php',
         'schema',
         'check',
+        'privacy',
     ];
 
     /**
@@ -175,7 +179,11 @@ final class Bootstrap {
             ...array_values((new FacadeLoader($root, self::COMPONENT))->getDefinitions()),
         ];
 
-        // 4. The plugin's own services.
+        // 4. The plugin's own services. The privacy delegate reads the
+        // repository through Kernel::get(), so it is a host entry.
+        $builder->register(PrivacyRepositoryInterface::class, failed_message_repository::class)
+            ->setArguments([self::FAILURE_TABLE])
+            ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
         $builder->register(NavigationRegistryInterface::class, NavigationRegistry::class)
             ->setFactory([self::class, 'navigation']);
 
