@@ -8,5 +8,10 @@ use Middag\UI\Page\PageBuilder;
 
 use Middag\{Framework\Kernel\ServiceDiscovery, Grouped\Thing};
 use middag\ { ui\Page\PageContract };
+use Middag\{/* a comment inside the group */Commented\B};
+use Middag \ {Spaced\C};
+use Middag\{function Functions\f, const Consts\X, Framework\Kernel\Kernel};
+use function Middag\{Fn\g};
+use const Middag\Moodle\{SOME_CONST};
 
 new \mIdDaG\Acme\Billing();

@@ -142,18 +142,7 @@ final class oss_purity {
         $allowed = array_map('strtolower', self::ALLOWED_NAMESPACES);
         $violations = [];
         foreach ($files as $file) {
-            $source = (string) file_get_contents($file);
-            preg_match_all('/(?<![\w\\\\])\\\\?middag\\\\(\w+)/i', $source, $matches);
-            $names = $matches[1];
-            // Group use: `use Middag\{Framework\A, Acme\B};` names each first segment inside the braces.
-            preg_match_all('/(?<![\w\\\\])\\\\?middag\\\\\s*\{([^}]*)\}/i', $source, $groups);
-            foreach ($groups[1] as $group) {
-                foreach (explode(',', $group) as $item) {
-                    if (preg_match('/^\s*(\w+)/', $item, $first) === 1) {
-                        $names[] = $first[1];
-                    }
-                }
-            }
+            $names = self::middag_namespaces((string) file_get_contents($file));
             foreach (array_unique($names) as $namespace) {
                 if (!in_array(strtolower($namespace), $allowed, true)) {
                     $violations[] = basename($file) . ": references Middag\\{$namespace}, which is not a public middag-io namespace";
@@ -162,6 +151,72 @@ final class oss_purity {
         }
 
         return $violations;
+    }
+
+    /**
+     * The second segment of every name under Middag\ the source references,
+     * read from PHP's tokens, so comments and whitespace inside a name or a
+     * group use change nothing. In a group use (`use Middag\{A\B, function
+     * C\d, const E\F};`) each item names its own first segment; the `function`
+     * and `const` keywords are not names.
+     *
+     * @param string $source PHP source
+     * @return string[] in order of appearance
+     */
+    public static function middag_namespaces(string $source): array {
+        $nametokens = [T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED];
+        $tokens = array_values(array_filter(
+            token_get_all($source),
+            static fn ($token): bool => !is_array($token) || !in_array($token[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true),
+        ));
+        $segments = static fn (string $name): array => explode('\\', ltrim($name, '\\'));
+        $names = [];
+        $count = count($tokens);
+        for ($i = 0; $i < $count; $i++) {
+            $token = $tokens[$i];
+            if (!is_array($token) || !in_array($token[0], $nametokens, true)) {
+                continue;
+            }
+            $parts = $segments($token[1]);
+            // A name split by a separator token: `Middag \ Acme` or `Middag\ {`.
+            $next = $tokens[$i + 1] ?? null;
+            if (is_array($next) && $next[0] === T_NS_SEPARATOR) {
+                $after = $tokens[$i + 2] ?? null;
+                if ($after === '{') {
+                    if (strtolower($parts[0]) !== 'middag') {
+                        continue;
+                    }
+                    if (count($parts) >= 2) {
+                        $names[] = $parts[1];
+                        continue;
+                    }
+                    // Group use under Middag\ itself: each item names its first segment.
+                    for ($j = $i + 3, $start = true; $j < $count && $tokens[$j] !== '}'; $j++) {
+                        $item = $tokens[$j];
+                        if ($item === ',') {
+                            $start = true;
+                        } else if ($start && is_array($item) && in_array($item[0], [T_FUNCTION, T_CONST], true)) {
+                            continue;
+                        } else if ($start && is_array($item) && in_array($item[0], $nametokens, true)) {
+                            $names[] = $segments($item[1])[0];
+                            $start = false;
+                        } else {
+                            $start = false;
+                        }
+                    }
+                    $i = $j;
+                    continue;
+                }
+                if (is_array($after) && in_array($after[0], $nametokens, true) && count($parts) === 1) {
+                    $parts = [$parts[0], ...$segments($after[1])];
+                }
+            }
+            if (count($parts) >= 2 && strtolower($parts[0]) === 'middag') {
+                $names[] = $parts[1];
+            }
+        }
+
+        return $names;
     }
 
     /**

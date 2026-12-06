@@ -67,6 +67,11 @@ final class oss_purity_test extends \advanced_testcase {
             'namespaces-mixed-case.php.txt: references Middag\\Acme, which is not a public middag-io namespace',
             'namespaces-mixed-case.php.txt: references Middag\\acmeprivate, which is not a public middag-io namespace',
             'namespaces-mixed-case.php.txt: references Middag\\Grouped, which is not a public middag-io namespace',
+            'namespaces-mixed-case.php.txt: references Middag\\Commented, which is not a public middag-io namespace',
+            'namespaces-mixed-case.php.txt: references Middag\\Spaced, which is not a public middag-io namespace',
+            'namespaces-mixed-case.php.txt: references Middag\\Functions, which is not a public middag-io namespace',
+            'namespaces-mixed-case.php.txt: references Middag\\Consts, which is not a public middag-io namespace',
+            'namespaces-mixed-case.php.txt: references Middag\\Fn, which is not a public middag-io namespace',
         ], $violations);
     }
 
