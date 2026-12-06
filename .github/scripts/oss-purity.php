@@ -116,6 +116,10 @@ final class oss_purity {
                 $violations[] = "script {$name}: a schema generator script is not allowed";
             }
             foreach ((array) $commands as $command) {
+                if (str_contains((string) $command, '$(') || str_contains((string) $command, '`')) {
+                    $violations[] = "script {$name}: uses command substitution, which the check cannot follow";
+                    continue;
+                }
                 foreach (self::segments((string) $command) as $words) {
                     $problem = self::segment_problem($words, $bins, $packages, $root);
                     if ($problem !== null) {
@@ -138,8 +142,19 @@ final class oss_purity {
         $allowed = array_map('strtolower', self::ALLOWED_NAMESPACES);
         $violations = [];
         foreach ($files as $file) {
-            preg_match_all('/(?<![\w\\\\])\\\\?middag\\\\(\w+)/i', (string) file_get_contents($file), $matches);
-            foreach (array_unique($matches[1]) as $namespace) {
+            $source = (string) file_get_contents($file);
+            preg_match_all('/(?<![\w\\\\])\\\\?middag\\\\(\w+)/i', $source, $matches);
+            $names = $matches[1];
+            // Group use: `use Middag\{Framework\A, Acme\B};` names each first segment inside the braces.
+            preg_match_all('/(?<![\w\\\\])\\\\?middag\\\\\s*\{([^}]*)\}/i', $source, $groups);
+            foreach ($groups[1] as $group) {
+                foreach (explode(',', $group) as $item) {
+                    if (preg_match('/^\s*(\w+)/', $item, $first) === 1) {
+                        $names[] = $first[1];
+                    }
+                }
+            }
+            foreach (array_unique($names) as $namespace) {
                 if (!in_array(strtolower($namespace), $allowed, true)) {
                     $violations[] = basename($file) . ": references Middag\\{$namespace}, which is not a public middag-io namespace";
                 }
@@ -330,8 +345,8 @@ final class oss_purity {
     }
 
     /**
-     * The words of each shell segment of a command, split on `&&`, `||`, `;`
-     * and `|` outside quotes; quotes are removed from the words.
+     * The words of each shell segment of a command, split on `&&`, `||`, `;`,
+     * `|`, `&` and line breaks outside quotes; quotes are removed from the words.
      *
      * @param string $command
      * @return list<list<string>>
@@ -357,6 +372,9 @@ final class oss_purity {
                 $word ??= '';
                 continue;
             }
+            if ($char === "\n" || $char === "\r") {
+                $char = ';';
+            }
             if (ctype_space($char)) {
                 if ($word !== null) {
                     $words[] = $word;
@@ -364,7 +382,7 @@ final class oss_purity {
                 }
                 continue;
             }
-            if ($char === ';' || $char === '|' || ($char === '&' && ($command[$i + 1] ?? '') === '&')) {
+            if ($char === ';' || $char === '|' || $char === '&') {
                 if ($word !== null) {
                     $words[] = $word;
                     $word = null;

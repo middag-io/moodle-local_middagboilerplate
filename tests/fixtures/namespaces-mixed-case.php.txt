@@ -6,4 +6,7 @@ use middag\acmeprivate\Thing;
 use middag\framework\Kernel\FrameworkDefaults;
 use Middag\UI\Page\PageBuilder;
 
+use Middag\{Framework\Kernel\ServiceDiscovery, Grouped\Thing};
+use middag\ { ui\Page\PageContract };
+
 new \mIdDaG\Acme\Billing();

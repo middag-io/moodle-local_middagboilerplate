@@ -66,6 +66,7 @@ final class oss_purity_test extends \advanced_testcase {
         $this->assertSame([
             'namespaces-mixed-case.php.txt: references Middag\\Acme, which is not a public middag-io namespace',
             'namespaces-mixed-case.php.txt: references Middag\\acmeprivate, which is not a public middag-io namespace',
+            'namespaces-mixed-case.php.txt: references Middag\\Grouped, which is not a public middag-io namespace',
         ], $violations);
     }
 
@@ -131,6 +132,10 @@ final class oss_purity_test extends \advanced_testcase {
             'script outside: runs /usr/local/bin/acme-tool with php, which neither a package of composer.lock nor the repository provides',
             'script exec: runs acme-runner with composer exec, which no package of composer.lock provides',
             'script exec-at: runs acme-runner with composer exec, which no package of composer.lock provides',
+            'script newline: runs acme-hidden, which no package of composer.lock provides',
+            'script background: runs acme-background, which no package of composer.lock provides',
+            'script substitution: uses command substitution, which the check cannot follow',
+            'script backtick: uses command substitution, which the check cannot follow',
         ], $violations);
     }
 

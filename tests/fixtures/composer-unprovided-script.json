@@ -15,6 +15,10 @@
         "provided-exec": "composer exec phpunit; php vendor/bin/phpunit",
         "locked-file": "@php vendor/phpunit/phpunit/phpunit",
         "inline": "php -r \"echo 'a;b';\"",
-        "install-step": "composer install --no-dev"
+        "install-step": "composer install --no-dev",
+        "newline": "php -v\nacme-hidden",
+        "background": "php -v & acme-background",
+        "substitution": "php $(acme-path)",
+        "backtick": "php `acme-path`/run.php"
     }
 }
