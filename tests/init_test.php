@@ -44,6 +44,10 @@ final class init_test extends \advanced_testcase {
         $leftovers = [];
         $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS));
         foreach ($iterator as $file) {
+            // The lock lists the libraries, with their own authors' addresses.
+            if ($file->getFilename() === 'composer.lock') {
+                continue;
+            }
             $source = (string) file_get_contents($file->getPathname());
             if (stripos($source, 'middagboilerplate') !== false || str_contains($source, initializer::DISPLAY_NAME)
                     || stripos($source, '@middag.io') !== false) {
