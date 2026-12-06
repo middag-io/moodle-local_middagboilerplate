@@ -111,7 +111,8 @@ final class route_contract_test extends \advanced_testcase {
         foreach ($rows as $row) {
             $this->assertFalse($row->dependsOnTheDefault(), "{$row->name} relies on the access default");
             $this->assertSame('declared', $row->source, $row->name);
-            $this->assertNotSame('public', $row->access, $row->name);
+            $this->assertSame('login+capability', $row->access, $row->name);
+            $this->assertSame(array_keys(Bootstrap::CAPABILITIES), $row->capabilities, $row->name);
         }
     }
 

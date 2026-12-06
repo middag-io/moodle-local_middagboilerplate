@@ -41,7 +41,7 @@ use Symfony\Component\Routing\Attribute\Route;
  * @copyright  2026 MIDDAG <https://www.middag.com.br>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-#[Auth(login: true)]
+#[Auth(login: true, capabilities: ['local/middagboilerplate:view'])]
 #[Route(name: 'boilerplate_')]
 final class HomeController extends AbstractController {
     /** Full route names (class prefix + action name), shared with the navigation registry. */
