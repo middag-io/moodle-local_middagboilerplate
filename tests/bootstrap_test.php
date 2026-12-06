@@ -115,6 +115,32 @@ final class bootstrap_test extends \advanced_testcase {
         $this->assertSame(Kernel::class, $kernelclass->getValue($checks[0]));
     }
 
+    public function test_lib_and_root_load_without_the_composer_dependencies(): void {
+        $dir = make_request_directory();
+        mkdir($dir . '/classes/app', 0777, true);
+        copy(self::ROOT . '/lib.php', $dir . '/lib.php');
+        copy(self::ROOT . '/classes/app/Bootstrap.php', $dir . '/classes/app/Bootstrap.php');
+
+        // A PHP process with no autoloader, as Moodle's own include of lib.php
+        // would see a checkout where `composer install` has not run.
+        $code = 'define("MOODLE_INTERNAL", true); require $argv[1]; require $argv[2];'
+            . ' echo function_exists("local_middagboilerplate_status_checks") ? "loaded" : "missing";';
+        $command = escapeshellarg(PHP_BINARY) . ' -n -r ' . escapeshellarg($code) . ' '
+            . escapeshellarg($dir . '/lib.php') . ' ' . escapeshellarg($dir . '/classes/app/Bootstrap.php') . ' 2>&1';
+        exec($command, $output, $status);
+
+        $this->assertSame(0, $status, implode("\n", $output));
+        $this->assertSame(['loaded'], $output);
+    }
+
+    public function test_dependencies_check_reports_a_missing_autoloader(): void {
+        $missing = new \local_middagboilerplate\check\dependencies(make_request_directory() . '/vendor/autoload.php');
+        $present = new \local_middagboilerplate\check\dependencies(self::ROOT . '/vendor/autoload.php');
+
+        $this->assertSame(\core\check\result::ERROR, $missing->get_result()->get_status());
+        $this->assertSame(\core\check\result::OK, $present->get_result()->get_status());
+    }
+
     public function test_build_registers_the_inertia_listener(): void {
         $builder = Bootstrap::compile();
 

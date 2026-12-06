@@ -25,6 +25,10 @@
 defined('MOODLE_INTERNAL') || die();
 
 $string['cachedef_app'] = 'Application cache of the MIDDAG boilerplate';
+$string['checkdependencies'] = 'Composer dependencies of the MIDDAG boilerplate';
+$string['checkdependencies_details'] = 'Run <code>composer install --no-dev</code> in local/middagboilerplate, then reload this page. Until then the plugin registers no callback and its pages do not load.';
+$string['checkdependencies_missing'] = 'The Composer dependencies are not installed: vendor/autoload.php is missing.';
+$string['checkdependencies_ok'] = 'The Composer dependencies are installed.';
 $string['middagboilerplate:view'] = 'View the MIDDAG boilerplate page';
 $string['pagebody'] = 'This page is a PageContract built by middag-io/ui, sent as an Inertia response by middag-io/moodle and rendered by @middag-io/react. No proprietary code is involved.';
 $string['pagesubtitle'] = 'Rendered with the OSS stack only';

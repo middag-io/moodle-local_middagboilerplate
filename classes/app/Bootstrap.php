@@ -16,8 +16,12 @@
 
 namespace local_middagboilerplate\app;
 
-// Registers the Composer autoloader of the plugin; boots nothing.
-require_once(__DIR__ . '/../../vendor/autoload.php');
+// Registers the Composer autoloader of the plugin; boots nothing. Moodle loads
+// this class for the di_configuration hook on any request, so a checkout
+// without vendor/ must not fail here: exportToMoodleDi() then registers nothing.
+if (is_readable(__DIR__ . '/../../vendor/autoload.php')) {
+    require_once(__DIR__ . '/../../vendor/autoload.php');
+}
 
 use core\hook\di_configuration;
 use Middag\Framework\Http\Inertia\InertiaConfiguration;
@@ -77,22 +81,29 @@ final class Bootstrap {
     /**
      * Paths under classes/ that never become services: the framework's default
      * exclusions, the kernel and its slot classes, this root, the schema
-     * descriptors and the navigation registry (registered with a factory below).
+     * descriptors, the navigation registry (registered with a factory below)
+     * and the classes Moodle instantiates itself (status checks).
      */
     public const DISCOVERY_EXCLUDE = [
         ...ServiceDiscovery::DEFAULT_EXCLUDE,
         'app/{Kernel,Bootstrap,ProductFacade,ProductHookFacade,ProductModel,NavigationRegistry}.php',
         'schema',
+        'check',
     ];
 
     /**
      * The `di_configuration` callback of db/hooks.php: registers the plugin's
-     * exports to Moodle's DI. It boots nothing.
+     * exports to Moodle's DI. It boots nothing, and without the Composer
+     * dependencies it registers nothing.
      *
      * @param di_configuration $hook
      * @return void
      */
     public static function exportToMoodleDi(di_configuration $hook): void {
+        if (!class_exists(DiBridgeSupport::class)) {
+            // No Composer dependencies: the status check of lib.php reports it.
+            return;
+        }
         DiBridgeSupport::configure($hook, self::COMPONENT);
     }
 
