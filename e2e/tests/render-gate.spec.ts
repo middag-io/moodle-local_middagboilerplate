@@ -5,13 +5,16 @@
  * For the plugin page it checks that
  *  - the shared props and the PageContract the server emits validate against
  *    the ui JSON schemas, on the first (HTML) visit and on an Inertia (JSON) visit;
+ *  - the two form actions take POST only and need the CSRF token: without it
+ *    the access gate answers 403 `csrf_token_mismatch`, with it a 303 back to
+ *    the page; the page's own button sends the token from the XSRF-TOKEN cookie;
  *  - non-empty `flash` and `errors` props, set through the real session and
  *    validation paths, keep the ui shape;
- *  - @middag-io/react renders the contract: page title, navigation and both
+ *  - @middag-io/react renders the contract: page title, navigation and the
  *    blocks are on screen, with no "Invalid page contract." panel, no alert
  *    panel (unknown shell, layout or block), no page error and no console error.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type APIResponse, type Page } from "@playwright/test";
 import {
   APP_ID,
   CONTRACT_VERSION,
@@ -48,6 +51,11 @@ const INVALID_ERRORS = {
   tags: ["Pick at least one tag.", "Tags must be unique."],
 };
 const INVALID_CONTRACT = "Invalid page contract.";
+/** Label of the flash button (lang string actionflash). */
+const FLASH_BUTTON = "Leave a flash message";
+/** Envelope code of a CSRF refusal. */
+const CSRF_MISMATCH = "csrf_token_mismatch";
+const INDEX_URL = new RegExp(`${PAGE_PATH.replace(/\./g, "\\.")}/?$`);
 
 const SHARED_KEYS = ["auth", "theme", "errors", "csrfToken", "navigation"] as const;
 
@@ -75,6 +83,25 @@ function collectBrowserErrors(page: Page): string[] {
   return errors;
 }
 
+/** The sesskey the page shares as `csrfToken`, read from a first visit. */
+async function csrfToken(page: Page): Promise<string> {
+  await page.goto(PAGE_PATH);
+  const token = ((await embeddedPage(page)).props as unknown as SharedProps).csrfToken;
+  expect(token, "csrfToken").not.toBe("");
+  return token;
+}
+
+/** POST to a form action of the plugin, without following the redirect. */
+async function postAction(page: Page, path: string, headers: Record<string, string> = {}): Promise<APIResponse> {
+  return page.request.post(path, { headers, maxRedirects: 0 });
+}
+
+/** A refusal of the CSRF step: 403 with the envelope code. */
+async function expectCsrfRefusal(response: APIResponse): Promise<void> {
+  expect(response.status(), "status without a token").toBe(403);
+  expect(await response.text()).toContain(CSRF_MISMATCH);
+}
+
 /**
  * Wire checks are soft: a schema violation fails the test but the render
  * checks after it still run, so one CI run reports both sides.
@@ -97,6 +124,7 @@ async function expectRendered(page: Page): Promise<void> {
   }
   await expect(root.getByText(METRIC_LABEL)).toBeVisible();
   await expect(root.getByText(MARKDOWN_TEXT)).toBeVisible();
+  await expect(root.getByRole("button", { name: FLASH_BUTTON })).toBeVisible();
   await expect(root.getByText(INVALID_CONTRACT)).toHaveCount(0);
   // ContractPage shows role="alert" panels for an unknown shell, layout or
   // block and for a block that failed to render; the page has none of them.
@@ -151,12 +179,36 @@ test.describe("plugin page as a logged-in user", () => {
     expectValidWire((await response.json()) as InertiaPage);
   });
 
-  test("flash round trip: the flash prop is emitted, valid and consumed once", async ({ page }) => {
-    const browserErrors = collectBrowserErrors(page);
-    await page.goto(FLASH_PATH);
-    // The redirect targets the "index" route, generated as index.php/.
-    await expect(page).toHaveURL(new RegExp(`${PAGE_PATH.replace(/\./g, "\\.")}/?$`));
+  test("form actions take POST only", async ({ page }) => {
+    for (const path of [FLASH_PATH, INVALID_PATH]) {
+      const response = await page.request.get(path, { maxRedirects: 0 });
+      expect(response.status(), `GET ${path}`).toBe(405);
+      expect(response.headers()["allow"], `Allow of ${path}`).toBe("POST");
+    }
+  });
 
+  test("CSRF: a POST without the token is refused with 403 csrf_token_mismatch", async ({ page }) => {
+    await page.goto(PAGE_PATH);
+    for (const path of [FLASH_PATH, INVALID_PATH]) {
+      await expectCsrfRefusal(await postAction(page, path, { Accept: "application/json" }));
+      await expectCsrfRefusal(await postAction(page, path, { Accept: "application/json", "X-CSRF-Token": "not-the-sesskey" }));
+    }
+    // Nothing was flashed by the refused requests.
+    await page.goto(PAGE_PATH);
+    expect((await embeddedPage(page)).props.flash ?? {}).toEqual({});
+  });
+
+  test("flash round trip: POST with the token is a 303 and the flash prop is emitted, valid and consumed once", async ({ page }) => {
+    const browserErrors = collectBrowserErrors(page);
+    const token = await csrfToken(page);
+
+    const response = await postAction(page, FLASH_PATH, { "X-CSRF-Token": token });
+    expect(response.status(), "status with the token").toBe(303);
+    const location = response.headers()["location"] ?? "";
+    // The redirect targets the "index" route, generated as index.php/.
+    expect(location).toMatch(INDEX_URL);
+
+    await page.goto(location);
     const inertia = await embeddedPage(page);
     expectValidWire(inertia);
     expect((inertia.props as unknown as SharedProps).flash).toEqual({ success: [FLASH_MESSAGE] });
@@ -168,12 +220,37 @@ test.describe("plugin page as a logged-in user", () => {
     expect((await embeddedPage(page)).props.flash ?? {}).toEqual({});
   });
 
+  test("the page's button posts with the XSRF-TOKEN cookie as X-XSRF-TOKEN", async ({ page, context }) => {
+    const browserErrors = collectBrowserErrors(page);
+    await page.goto(PAGE_PATH);
+    await expectRendered(page);
+    const cookie = (await context.cookies()).find((c) => c.name === "XSRF-TOKEN");
+    expect(cookie?.value ?? "", "XSRF-TOKEN cookie").not.toBe("");
+
+    const posted = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith(FLASH_PATH));
+    const followed = page.waitForResponse(
+      (r) => r.request().method() === "GET" && r.request().headers()["x-inertia"] === "true" && INDEX_URL.test(new URL(r.url()).pathname),
+    );
+    await page.getByRole("button", { name: FLASH_BUTTON }).click();
+
+    expect((await posted).headers()["x-xsrf-token"]).toBe(cookie?.value);
+    const next = (await (await followed).json()) as InertiaPage;
+    expectValidWire(next);
+    expect((next.props as unknown as SharedProps).flash).toEqual({ success: [FLASH_MESSAGE] });
+    expect(browserErrors, "browser errors").toEqual([]);
+  });
+
   test("validation round trip: the kernel flashes field errors in the ui FormErrors shape", async ({ page, baseURL }) => {
     const browserErrors = collectBrowserErrors(page);
-    // The kernel redirects a failed validation back to the referer (303).
-    await page.goto(INVALID_PATH, { referer: new URL(PAGE_PATH, baseURL).toString() });
-    await expect(page).toHaveURL(new RegExp(`${PAGE_PATH.replace(/\./g, "\\.")}$`));
+    const token = await csrfToken(page);
+    const referer = new URL(PAGE_PATH, baseURL).toString();
 
+    // The kernel redirects a failed validation back to the referer (303).
+    const response = await postAction(page, INVALID_PATH, { "X-CSRF-Token": token, Referer: referer });
+    expect(response.status(), "status with the token").toBe(303);
+    expect(response.headers()["location"]).toBe(referer);
+
+    await page.goto(referer);
     const inertia = await embeddedPage(page);
     expectValidWire(inertia);
     // Hard checks on the non-empty errors slot, independent of the other props.

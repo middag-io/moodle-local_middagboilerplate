@@ -224,7 +224,6 @@ final class Bootstrap {
             ->group('boilerplate', 'Boilerplate', 'layout-dashboard')
             ->section('boilerplate.pages', 'Pages', 'layers')
             ->item('boilerplate.pages.home', 'Render gate', HomeController::ROUTE_INDEX, [], 'home', 10)
-            ->item('boilerplate.pages.flash', 'Flash round trip', HomeController::ROUTE_FLASH, [], 'bell', 20)
             ->capability('boilerplate', 'local/middagboilerplate:view');
     }
 

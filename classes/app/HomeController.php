@@ -20,22 +20,35 @@ use Middag\Framework\Exception\MiddagValidationException;
 use Middag\Framework\Http\Attribute\Auth;
 use Middag\Framework\Http\Inertia\InertiaResponse;
 use Middag\Moodle\Http\Controller\AbstractController;
+use Middag\Ui\Action\Action;
+use Middag\Ui\Action\ActionTarget;
 use Middag\Ui\Block\BlockBuilder;
+use Middag\Ui\Block\BlockDescriptor;
 use Middag\Ui\Page\PageBuilder;
 use Middag\Ui\Page\PageContract;
+use Middag\Ui\Shared\Enum\ActionIntent;
+use Middag\Ui\Shared\Enum\HttpMethod;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * The one Inertia page of the plugin, and two round trips to it.
+ * The one Inertia page of the plugin, and two form actions that post to it.
  *
  * `index` answers with an Inertia response whose `contract` prop is a
  * middag-io/ui PageContract; the adapter adds the shared props (auth, theme,
  * flash, errors, navigation, ...) and @middag-io/react renders it. `flash`
- * leaves a message in the session's flash bag and redirects back, so the next render
- * carries a non-empty `flash` prop. `invalid` fails validation the way a form
- * action does, so the kernel flashes the field errors and redirects back
- * (303 to the referer): the next render carries a non-empty `errors` prop.
+ * leaves a message in the session's flash bag and redirects back with a 303,
+ * so the next render carries a non-empty `flash` prop. `invalid` fails
+ * validation the way a form action does, so the kernel flashes the field
+ * errors and redirects back (303 to the referer): the next render carries a
+ * non-empty `errors` prop.
+ *
+ * Both actions change state, so they take POST only. The framework's access
+ * gate checks the CSRF token (the Moodle sesskey) of every request that is not
+ * GET, HEAD or OPTIONS before the action runs; no attribute is needed for it,
+ * and a missing or wrong token is a 403 with the code `csrf_token_mismatch`.
+ * The page's buttons post through Inertia, which sends the `XSRF-TOKEN` cookie
+ * the library sets back as the `X-XSRF-TOKEN` header.
  *
  * @package    local_middagboilerplate
  * @copyright  2026 MIDDAG <https://www.middag.com.br>
@@ -86,7 +99,7 @@ final class HomeController extends AbstractController {
      *
      * @return Response
      */
-    #[Route('/flash', name: 'flash', methods: ['GET'])]
+    #[Route('/flash', name: 'flash', methods: ['POST'])]
     public function leaveFlash(): Response {
         $this->handle();
 
@@ -104,7 +117,7 @@ final class HomeController extends AbstractController {
      *
      * @return Response never returns normally
      */
-    #[Route('/invalid', name: 'invalid', methods: ['GET'])]
+    #[Route('/invalid', name: 'invalid', methods: ['POST'])]
     public function invalid(): Response {
         $this->handle();
 
@@ -112,7 +125,7 @@ final class HomeController extends AbstractController {
     }
 
     /**
-     * The page contract: free shell and layout, two free blocks.
+     * The page contract: free shell and layout, three free blocks.
      *
      * @param string $title page title
      * @return PageContract
@@ -128,7 +141,32 @@ final class HomeController extends AbstractController {
             ->region('content', [
                 BlockBuilder::metricCard('moodle', (string) $CFG->release, 'Moodle release', icon: 'server'),
                 BlockBuilder::markdownPanel('about', get_string('pagebody', 'local_middagboilerplate')),
+                $this->actions(),
             ])
             ->build();
+    }
+
+    /**
+     * The form actions of the page: buttons that post to the POST routes.
+     *
+     * @return BlockDescriptor
+     */
+    private function actions(): BlockDescriptor {
+        $item = fn (string $id, string $route, string $icon, ActionIntent $intent): array => [
+            ...(new Action(
+                id: $id,
+                label: get_string("action{$id}", 'local_middagboilerplate'),
+                target: ActionTarget::request($this->generateUrl($route), HttpMethod::Post),
+                intent: $intent,
+                icon: $icon,
+            ))->jsonSerialize(),
+            'title' => get_string("action{$id}_title", 'local_middagboilerplate'),
+            'description' => get_string("action{$id}_description", 'local_middagboilerplate'),
+        ];
+
+        return BlockBuilder::actionGrid('actions', [
+            $item('flash', self::ROUTE_FLASH, 'bell', ActionIntent::Primary),
+            $item('invalid', self::ROUTE_INVALID, 'alert-circle', ActionIntent::Secondary),
+        ]);
     }
 }

@@ -17,8 +17,9 @@
 /**
  * Front controller: every page of the plugin is routed by the product kernel.
  *
- * /local/middagboilerplate/index.php        -> route "boilerplate_index"
- * /local/middagboilerplate/index.php/flash  -> route "boilerplate_flash"
+ * GET  /local/middagboilerplate/index.php          -> route "boilerplate_index"
+ * POST /local/middagboilerplate/index.php/flash    -> route "boilerplate_flash"
+ * POST /local/middagboilerplate/index.php/invalid  -> route "boilerplate_invalid"
  *
  * @package    local_middagboilerplate
  * @copyright  2026 MIDDAG <https://www.middag.com.br>

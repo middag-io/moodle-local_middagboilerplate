@@ -24,6 +24,12 @@
 
 defined('MOODLE_INTERNAL') || die();
 
+$string['actionflash'] = 'Leave a flash message';
+$string['actionflash_description'] = 'Posts to the flash route, which leaves a message in the session and redirects back.';
+$string['actionflash_title'] = 'Flash round trip';
+$string['actioninvalid'] = 'Submit an invalid form';
+$string['actioninvalid_description'] = 'Posts to the invalid route, whose validation fails, so the kernel flashes the field errors and redirects back.';
+$string['actioninvalid_title'] = 'Validation round trip';
 $string['cachedef_app'] = 'Application cache of the MIDDAG boilerplate';
 $string['checkdependencies'] = 'Composer dependencies of the MIDDAG boilerplate';
 $string['checkdependencies_details'] = 'Run <code>composer install --no-dev</code> in local/middagboilerplate, then reload this page. Until then the plugin registers no callback and its pages do not load.';
