@@ -164,7 +164,8 @@ test.describe("plugin page as a logged-in user", () => {
     expect(browserErrors, "browser errors").toEqual([]);
 
     await page.reload();
-    expect((await embeddedPage(page)).props).not.toHaveProperty("flash");
+    // Consumed once: the next render carries no message (an absent or empty map).
+    expect((await embeddedPage(page)).props.flash ?? {}).toEqual({});
   });
 
   test("validation round trip: the kernel flashes field errors in the ui FormErrors shape", async ({ page, baseURL }) => {
