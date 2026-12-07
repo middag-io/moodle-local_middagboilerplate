@@ -167,10 +167,13 @@ final class HomeController extends AbstractController {
     /**
      * The stamps of a queued command: the user it is sent for.
      *
-     * Without it the adhoc task has no owner: cron runs it as the admin, and
-     * a row the worker moves to the failure table belongs to no user, so the
-     * privacy provider cannot find or delete it. With it the task runs as
-     * this user and the failed row stays theirs.
+     * The user travels in the envelope, and the adapter runs the handler as
+     * that user under cron; a message with no user runs as no user, never as
+     * the cron user. A row the worker moves to the failure table keeps the
+     * stamp, so it stays this user's for the privacy provider. The framework
+     * also stamps the acting user on a send from a web request; the explicit
+     * stamp says it in the example and holds in a CLI script too. Under
+     * login-as the adapter refuses it, as it refuses the send.
      *
      * @return UserContextStamp[]
      */

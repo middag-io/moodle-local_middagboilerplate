@@ -24,21 +24,23 @@ Three steps, with public packages only (no private Composer auth, no
 generator tools):
 
 ```bash
-# 1. Create the plugin; bin/init.php asks for its component and name
-composer create-project middag-io/moodle-local_middagboilerplate myplugin
+# 1. Clone the boilerplate, install its dependencies and give it your identity
+git clone https://github.com/middag-io/moodle-local_middagboilerplate.git myplugin
+cd myplugin && composer install && composer init-plugin
 # 2. Build the React entry
-cd myplugin/ui && npm ci && npm run build && cd ../..
+cd ui && npm ci && npm run build && cd ../..
 # 3. Put it under local/<name> of a Moodle 4.5 to 5.3 site and upgrade
 mv myplugin /path/to/moodle/local/myplugin && php /path/to/moodle/admin/cli/upgrade.php
 ```
 
-`composer create-project` runs `bin/init.php` (`post-create-project-cmd`). It
-rewrites the component (`local_middagboilerplate` to `local_<name>`), the
-directory, the capability prefix, the Composer package and the display name,
-renames the language file, starts `version.php` and `CHANGELOG.md` at 0.1.0,
-and deletes itself. On a clone, run `composer init-plugin`; without a terminal
-and without options it changes nothing. Non-interactive:
+`composer init-plugin` runs `bin/init.php`, which asks for the component and the
+name. It rewrites the component (`local_middagboilerplate` to `local_<name>`),
+the directory, the capability prefix, the Composer package and the display
+name, renames the language file, starts `version.php` and `CHANGELOG.md` at
+0.1.0, and deletes itself. Without a terminal and without options it changes
+nothing. Non-interactive:
 `php bin/init.php --component=local_myplugin --name="My plugin" --package=acme/moodle-local_myplugin`.
+Remove the clone's `.git` directory, or point it at your own repository.
 
 ## Examples: keep or delete
 
@@ -95,7 +97,7 @@ versions of the middag-io libraries (the status check
 | npm package | `@middag-io/react`: see `ui/package.json` |
 | Node | 22 (build only) |
 
-All packages are public on Packagist and npm. No private Composer auth is needed.
+No private Composer auth is needed.
 
 ## How the page is wired
 

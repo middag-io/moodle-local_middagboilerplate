@@ -1,12 +1,12 @@
 # Changelog
 
-## 0.4.0 - Unreleased
+## 2.0.0-rc.1 - 2026-12-07
 
-Pairs with `middag-io/moodle` 2.0.0-rc.14, `middag-io/framework` 2.0.0-rc.12 and `middag-io/ui` 2.0.0-rc.8.
+The first release candidate of the boilerplate on the 2.0 libraries. Pairs with `middag-io/framework` 2.0.0-rc.20, `middag-io/moodle` 2.0.0-rc.20, `middag-io/ui` 2.0.0-rc.8 and `@middag-io/react` 0.58.0.
 
 ### Added
 
-- `composer create-project` quickstart: `bin/init.php` rewrites the plugin's identity and removes itself.
+- Quickstart from a clone: `composer install`, then `composer init-plugin` runs `bin/init.php`, which rewrites the plugin's identity and removes itself.
 - JSON API through `ajax.php` (`AbstractApiController`, `#[MapRequestPayload]`).
 - Minimal examples: a queued command run by an adhoc task, a `#[RecurringCommand]` projected into `db/tasks.php`, an `#[AsEventListener]` for `Kernel::dispatch()`.
 - Privacy provider for the Messenger failure table.
@@ -14,6 +14,8 @@ Pairs with `middag-io/moodle` 2.0.0-rc.14, `middag-io/framework` 2.0.0-rc.12 and
 
 ### Changed
 
+- The composition root passes the plugin's facade base to `MoodleBootstrap` (`facadeBase: PluginFacade::class`), which the adapter's boot requires.
+- The user who queues a command travels in the envelope, not in the task row; the example handler runs as that user and records it.
 - The `flash` and `invalid` actions take POST only, with the CSRF token; the page posts them through buttons.
 - The OSS purity check compares namespaces case-insensitively and rejects `php`, `@php` and `composer exec` scripts that run code nothing provides.
 
