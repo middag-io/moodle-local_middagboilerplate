@@ -20,7 +20,8 @@
  * Usage: php check-cron.php /path/to/moodle/config.php queued|ran
  *
  * - queued: after the render gate posted to the queue route once, exactly one
- *   adhoc task of the example queue task waits and its handler has not run;
+ *   adhoc task of the example queue task waits, its envelope carries the
+ *   user who queued it, and its handler has not run;
  *   the scheduled task projected from #[RecurringCommand] is registered.
  * - ran: after admin/cli/adhoc_task.php, the handler ran exactly once, with the
  *   note the page sent, and no adhoc task of the example is left.
@@ -54,10 +55,20 @@ if ($phase === 'queued') {
     if ($waiting !== 1) {
         $failures[] = "expected 1 queued adhoc task of the example, found {$waiting}";
     }
-    $owners = $DB->get_fieldset_select('task_adhoc', 'userid', 'classname = ?', [$taskclass]);
+    // The user who queued the command travels in the envelope as its
+    // UserContextStamp; the task row carries no user.
+    class_exists(\local_middagboilerplate\app\Kernel::class); // Loads the plugin's vendor/autoload.php.
+    $serializer = new \Middag\Framework\Bus\Command\CommandSerializer();
+    $owners = [];
+    foreach ($DB->get_records('task_adhoc', ['classname' => $taskclass]) as $row) {
+        $data = json_decode((string) $row->customdata, true);
+        $envelope = $serializer->decode(['body' => $data['body'] ?? null, 'headers' => $data['headers'] ?? null]);
+        $stamp = $envelope->last(\Middag\Framework\Bus\Context\UserContextStamp::class);
+        $owners[] = $stamp instanceof \Middag\Framework\Bus\Context\UserContextStamp ? (int) $stamp->getUserId() : null;
+    }
     $admin = (int) $DB->get_field('user', 'id', ['username' => getenv('MOODLE_ADMIN_USER') ?: 'admin']);
-    if (array_map('intval', $owners) !== [$admin]) {
-        $failures[] = 'the queued task is not owned by the user who queued it';
+    if ($owners !== [$admin]) {
+        $failures[] = 'the envelope of the queued task does not carry the user who queued it';
     }
     if ($handled !== 0) {
         $failures[] = "the handler ran {$handled} time(s) before cron";
