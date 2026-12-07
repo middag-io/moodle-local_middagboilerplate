@@ -31,6 +31,7 @@ namespace local_middagboilerplate\fixtures;
 use Closure;
 use local_middagboilerplate\app\Bootstrap;
 use Middag\Framework\Kernel\Facade\AbstractFacade;
+use Middag\Framework\Kernel\Facade\FacadeSwapPass;
 use Middag\Framework\Kernel\Facade\HookFacade;
 use Middag\Framework\Persistence\Model;
 use Middag\Framework\Persistence\OwnsModelSlot;
@@ -111,7 +112,9 @@ final class second_kernel extends \Middag\Moodle\Runtime\Kernel {
      */
     protected static function builder(): Closure {
         return static function (RouterInterface $router): ContainerBuilder {
-            $builder = Bootstrap::compile();
+            $builder = Bootstrap::definitions();
+            $builder->setParameter(FacadeSwapPass::FACADE_BASE_PARAMETER, second_facade::class);
+            $builder->compile();
             $builder->set(RouterInterface::class, $router);
             $builder->set(RouteCollection::class, new RouteCollection());
 
