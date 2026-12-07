@@ -78,6 +78,7 @@ final class example_test extends \advanced_testcase {
 
         $this->assertSame(1, (int) get_config(Bootstrap::COMPONENT, ExampleCommandHandler::COUNT));
         $this->assertSame('from the test', get_config(Bootstrap::COMPONENT, ExampleCommandHandler::NOTE));
+        $this->assertSame((int) $user->id, (int) get_config(Bootstrap::COMPONENT, ExampleCommandHandler::USER), 'the handler ran as the user who queued it');
         $this->assertCount(0, \core\task\manager::get_adhoc_tasks(example_queue_task::class));
         // The bus and the worker log the message at info, which Moodle's logger
         // reports through debugging() on a developer site.

@@ -24,8 +24,10 @@ use Symfony\Component\Messenger\Attribute\AsMessageHandler;
  *
  * `#[AsMessageHandler]` is all the wiring: service discovery registers the
  * class and the framework's Messenger autoconfiguration tags it. To make the
- * run observable it counts its calls and keeps the last note in the plugin's
- * config; a real handler does the plugin's work instead.
+ * run observable it counts its calls and keeps the last note and the id of the
+ * user it ran as in the plugin's config; a real handler does the plugin's work
+ * instead. The user is the one who queued the command: the adapter applies the
+ * user context the envelope carries.
  *
  * @package    local_middagboilerplate
  * @copyright  2026 MIDDAG <https://www.middag.com.br>
@@ -39,6 +41,9 @@ final class ExampleCommandHandler {
     /** Config key with the note of the last handled command. */
     public const NOTE = 'example_note';
 
+    /** Config key with the id of the user the last command ran as. */
+    public const USER = 'example_user';
+
     /**
      * Record the command.
      *
@@ -49,5 +54,6 @@ final class ExampleCommandHandler {
         $component = \local_middagboilerplate\app\Bootstrap::COMPONENT;
         set_config(self::COUNT, (int) get_config($component, self::COUNT) + 1, $component);
         set_config(self::NOTE, $command->note, $component);
+        set_config(self::USER, (int) ($GLOBALS['USER']->id ?? 0), $component);
     }
 }

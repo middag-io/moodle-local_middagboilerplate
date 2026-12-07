@@ -24,7 +24,8 @@
  *   user who queued it, and its handler has not run;
  *   the scheduled task projected from #[RecurringCommand] is registered.
  * - ran: after admin/cli/adhoc_task.php, the handler ran exactly once, with the
- *   note the page sent, and no adhoc task of the example is left.
+ *   note the page sent, as the user who queued it, and no adhoc task of the
+ *   example is left.
  *
  * @package    local_middagboilerplate
  * @copyright  2026 MIDDAG <https://www.middag.com.br>
@@ -79,6 +80,11 @@ if ($phase === 'queued') {
     }
     if ($handled !== 1) {
         $failures[] = "expected the handler to run once, it ran {$handled} time(s)";
+    }
+    $ranas = (int) get_config($component, 'example_user');
+    $admin = (int) $DB->get_field('user', 'id', ['username' => getenv('MOODLE_ADMIN_USER') ?: 'admin']);
+    if ($ranas !== $admin) {
+        $failures[] = "the handler ran as user {$ranas}, not as the admin who queued it";
     }
     $note = (string) get_config($component, 'example_note');
     if ($note !== 'queued from the boilerplate page') {
