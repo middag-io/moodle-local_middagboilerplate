@@ -185,7 +185,7 @@ final class Bootstrap {
         ));
         $facades = FrameworkDefaults::register($builder, [PluginHookFacade::class], false);
         $builder->register(MoodleCapabilityMap::class, MoodleCapabilityMap::class)->setArguments([self::CAPABILITIES]);
-        $bootstrap = new MoodleBootstrap(self::COMPONENT, failureTable: self::FAILURE_TABLE);
+        $bootstrap = new MoodleBootstrap(self::COMPONENT, failureTable: self::FAILURE_TABLE, facadeBase: PluginFacade::class);
         $bootstrap->configure($builder);
         $builder->register(InertiaConfiguration::class, InertiaConfiguration::class)
             ->setFactory([self::class, 'inertiaConfiguration'])

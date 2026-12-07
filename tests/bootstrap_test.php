@@ -238,10 +238,14 @@ final class bootstrap_test extends \advanced_testcase {
         $this->assertArrayHasKey(Bootstrap::CACHE_AREA, $definitions);
     }
 
+    public function test_facade_base_is_passed_to_the_bootstrap(): void {
+        $this->assertSame(PluginFacade::class, Bootstrap::compile()->getParameter(FacadeSwapPass::FACADE_BASE_PARAMETER));
+    }
+
     public function test_failure_table_is_declared_and_passed_to_the_bootstrap(): void {
         $this->assertSame(Bootstrap::FAILURE_TABLE, Bootstrap::compile()->getParameter('middag.moodle.failure_table'));
         $this->assertStringContainsString(
-            'new MoodleBootstrap(self::COMPONENT, failureTable: self::FAILURE_TABLE)',
+            'new MoodleBootstrap(self::COMPONENT, failureTable: self::FAILURE_TABLE, facadeBase: PluginFacade::class)',
             $this->method_body(Bootstrap::class, 'definitions'),
         );
 

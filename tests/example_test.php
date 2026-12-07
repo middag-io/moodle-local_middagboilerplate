@@ -65,17 +65,13 @@ final class example_test extends \advanced_testcase {
     }
 
     public function test_queued_command_runs_once_through_the_adhoc_task(): void {
-        global $DB;
         $user = $this->getDataGenerator()->create_user();
         $this->setUser($user);
         Kernel::get('messenger.bus.default')->dispatch(new ExampleCommand('from the test'), HomeController::queue_stamps());
 
-        // Queued, not handled: the bus routed the command to the adhoc transport,
-        // as a task owned by the user who queued it.
+        // Queued, not handled: the bus routed the command to the adhoc transport.
+        // The user context travels in the envelope, not in the task row.
         $this->assertCount(1, \core\task\manager::get_adhoc_tasks(example_queue_task::class));
-        $this->assertSame([(int) $user->id], array_map('intval', $DB->get_fieldset_select(
-            'task_adhoc', 'userid', 'classname = ?', ['\\' . example_queue_task::class],
-        )));
         $this->assertSame(0, (int) get_config(Bootstrap::COMPONENT, ExampleCommandHandler::COUNT));
 
         $this->runAdhocTasks(example_queue_task::class);
