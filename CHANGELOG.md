@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.0.0-rc.2 - 2026-12-08
+
+Pairs with `middag-io/framework` 2.0.0-rc.22, `middag-io/moodle` 2.0.0-rc.21, `middag-io/ui` 2.0.0-rc.8 and `@middag-io/react` 0.58.0.
+
+### Changed
+
+- Requires `middag-io/framework` `^2.0.0-rc.22` and `middag-io/moodle` `^2.0.0-rc.21`.
+
+### Fixed
+
+- The Messenger failure table has the `availableat` column and its index, which `middag-io/moodle` 2.0.0-rc.21 reads so that a failed message waits for its retry delay. The upgrade from 2.0.0-rc.1 adds both; rows kept before it stay available.
+
 ## 2.0.0-rc.1 - 2026-12-07
 
 The first release candidate of the boilerplate on the 2.0 libraries. Pairs with `middag-io/framework` 2.0.0-rc.20, `middag-io/moodle` 2.0.0-rc.20, `middag-io/ui` 2.0.0-rc.8 and `@middag-io/react` 0.58.0.

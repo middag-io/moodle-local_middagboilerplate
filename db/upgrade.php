@@ -45,5 +45,25 @@ function xmldb_local_middagboilerplate_upgrade(int $oldversion): bool {
         upgrade_plugin_savepoint(true, 2026120601, 'local', 'middagboilerplate');
     }
 
+    if ($oldversion < 2026120800) {
+        // middag-io/moodle 2.0.0-rc.21 reads only the failed messages whose
+        // delay is over: the failure table gains availableat and its index.
+        // Rows already kept get 0 and stay available.
+        $table = new xmldb_table('local_middagboilerplate_failed');
+        $field = new xmldb_field('availableat', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'timecreated');
+
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        $index = new xmldb_index('availableat', XMLDB_INDEX_NOTUNIQUE, ['availableat']);
+
+        if (!$dbman->index_exists($table, $index)) {
+            $dbman->add_index($table, $index);
+        }
+
+        upgrade_plugin_savepoint(true, 2026120800, 'local', 'middagboilerplate');
+    }
+
     return true;
 }
