@@ -28,8 +28,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_middagboilerplate';
-$plugin->version   = 2026120700;
+$plugin->version   = 2026120800;
 $plugin->requires  = 2024100700;
 $plugin->maturity  = MATURITY_RC;
-$plugin->release   = '2.0.0-rc.1';
+$plugin->release   = '2.0.0-rc.2';
 $plugin->supported = [405, 503];
