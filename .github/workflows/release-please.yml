@@ -23,6 +23,10 @@ concurrency:
 
 jobs:
   release-please:
+    # A copy without the release App (a plugin created from the boilerplate
+    # outside the organization) skips the job instead of failing on every
+    # push. The private key must also be granted to the repository.
+    if: vars.GH_APPS_MIDDAG_CI_RELEASE_CLIENT_ID != ''
     uses: middag-io/actions/.github/workflows/release-please.yml@78f8c08a49a9afeb014fe1e3f9e2596f3c5fda1f # release-please-v1.5.0
     # The component only checks out the configuration; every write uses the
     # App token.
