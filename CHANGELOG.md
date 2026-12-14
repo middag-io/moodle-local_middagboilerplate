@@ -4,6 +4,23 @@ All notable changes are documented here. Versions follow [Semantic Versioning](h
 from 2.0.0-rc.3 on, this file is maintained by [release-please](https://github.com/googleapis/release-please)
 from Conventional Commits.
 
+## [2.0.0-rc.3](https://github.com/middag-io/moodle-local_middagboilerplate/compare/v2.0.0-rc.2...v2.0.0-rc.3) (2026-12-14)
+
+
+### Bug Fixes
+
+* **deps:** move @middag-io/react to ^0.68.0 ([118e1fe](https://github.com/middag-io/moodle-local_middagboilerplate/commit/118e1fed50bcab9429513265d8b0360c06ce3702))
+* **deps:** require framework ^2.0.0-rc.24, moodle ^2.0.0-rc.22 and ui ^2.0.0-rc.9 ([39b584b](https://github.com/middag-io/moodle-local_middagboilerplate/commit/39b584b162f544cea8858e4d91694117bf4ae679))
+* **init:** say which release App the kept release workflow needs ([aafc8a8](https://github.com/middag-io/moodle-local_middagboilerplate/commit/aafc8a80e61051f2e80cfab659bf7efe53f3bd41))
+* **ui:** mount the portal container inside the isolation root ([7f73b05](https://github.com/middag-io/moodle-local_middagboilerplate/commit/7f73b0502478504b12832e6789ea5354fe0f354b))
+* **version:** raise the plugin version for the next release candidate ([a984512](https://github.com/middag-io/moodle-local_middagboilerplate/commit/a984512aae713c7825d7d5ca6b25e94c176d7bea))
+
+
+### Documentation
+
+* **readme:** describe the release path ([46c0009](https://github.com/middag-io/moodle-local_middagboilerplate/commit/46c0009210f16a69d9f7373f537ba37a5dc51a1e))
+* **readme:** name the commits that propose a release and the release App ([5159437](https://github.com/middag-io/moodle-local_middagboilerplate/commit/51594373dd47c0d64015cdf4f618d55d136e3184))
+
 ## 2.0.0-rc.2 - 2026-12-08
 
 Pairs with `middag-io/framework` 2.0.0-rc.22, `middag-io/moodle` 2.0.0-rc.21, `middag-io/ui` 2.0.0-rc.8 and `@middag-io/react` 0.58.0.
