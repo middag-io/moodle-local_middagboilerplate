@@ -40,7 +40,17 @@ foreach (['local_middagboilerplate_widget', 'local_middagboilerplate_failed'] as
     }
 }
 
+// The render gate checks the plugin under Boost, the theme most sites run and
+// the one whose CSS the UI's isolation is written against. A fresh install
+// defaults to it; fail loudly if that default ever changes, so the screenshots
+// never silently move to another theme.
+$theme = (string) get_config('core', 'theme');
+if ($theme !== 'boost') {
+    fwrite(STDERR, "The render gate expects the Boost theme; this site uses '{$theme}'.\n");
+    exit(1);
+}
+
 // Proves the CI error log is wired: the gate's last step looks for this line.
 error_log('render-gate-marker: PHP error log is wired');
 
-echo "local_middagboilerplate {$version} installed; its tables exist.\n";
+echo "local_middagboilerplate {$version} installed under {$theme}; its tables exist.\n";

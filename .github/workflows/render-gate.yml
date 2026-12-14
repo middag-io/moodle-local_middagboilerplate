@@ -111,6 +111,17 @@ jobs:
           test -s ../dist/app.js && test -s ../dist/app.css
           npm ls @middag-io/react
 
+      # The same script the release workflow runs on a release tag, on the
+      # build above. ALLOW_DIRTY: a workflow_dispatch run with overrides has
+      # rewritten composer.json and the UI lock file.
+      - name: Build the plugin ZIP
+        env:
+          SKIP_UI_BUILD: '1'
+          ALLOW_DIRTY: '1'
+        run: |
+          zip="$(bin/build-zip.sh "$RUNNER_TEMP/plugin-zip")"
+          unzip -Z1 "$zip" | grep -E '^[^/]+/(dist/app\.(js|css)$|vendor/autoload\.php$|version\.php$)'
+
       - name: Type-check the E2E suite
         working-directory: e2e
         run: |

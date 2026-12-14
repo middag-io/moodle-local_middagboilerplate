@@ -1,5 +1,9 @@
 # Changelog
 
+All notable changes are documented here. Versions follow [Semantic Versioning](https://semver.org);
+from 2.0.0-rc.3 on, this file is maintained by [release-please](https://github.com/googleapis/release-please)
+from Conventional Commits.
+
 ## 2.0.0-rc.2 - 2026-12-08
 
 Pairs with `middag-io/framework` 2.0.0-rc.22, `middag-io/moodle` 2.0.0-rc.21, `middag-io/ui` 2.0.0-rc.8 and `@middag-io/react` 0.58.0.

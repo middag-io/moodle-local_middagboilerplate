@@ -36,8 +36,8 @@ mv myplugin /path/to/moodle/local/myplugin && php /path/to/moodle/admin/cli/upgr
 `composer init-plugin` runs `bin/init.php`, which asks for the component and the
 name. It rewrites the component (`local_middagboilerplate` to `local_<name>`),
 the directory, the capability prefix, the Composer package and the display
-name, renames the language file, starts `version.php` and `CHANGELOG.md` at
-0.1.0, and deletes itself. Without a terminal and without options it changes
+name, renames the language file, starts `version.php`, `CHANGELOG.md` and
+`.release-please-manifest.json` at 0.1.0, and deletes itself. Without a terminal and without options it changes
 nothing. Non-interactive:
 `php bin/init.php --component=local_myplugin --name="My plugin" --package=acme/moodle-local_myplugin`.
 Remove the clone's `.git` directory, or point it at your own repository.
@@ -169,7 +169,7 @@ The workflow runs on pull requests and on pushes to `main`.
 ### Gate a release candidate
 
 The committed floors pin the current release candidates: `composer.json` for the PHP
-packages (`middag-io/framework ^2.0.0-rc.14`, `middag-io/moodle ^2.0.0-rc.16`, `middag-io/ui ^2.0.0-rc.8`)
+packages (`middag-io/framework ^2.0.0-rc.24`, `middag-io/moodle ^2.0.0-rc.22`, `middag-io/ui ^2.0.0-rc.9`)
 and `ui/package.json` for `@middag-io/react`. To gate a candidate, run the
 workflow by hand with the candidate versions as inputs:
 
@@ -194,6 +194,54 @@ both jobs, and the logs print the resolved versions (`composer show`,
 UI_CONSTRAINT=1.14.0-RC1 REACT_VERSION=0.50.0-rc.0 .github/scripts/apply-overrides.sh .
 composer install --no-dev && (cd ui && npm ci && npm run build)
 ```
+
+## Releases
+
+Releases are automated by [release-please](https://github.com/googleapis/release-please)
+from the Conventional Commits merged to `main`, never by a hand-made tag.
+`.github/workflows/release-please.yml` runs the release-please component of
+`middag-io/actions` on every push to `main`:
+
+1. It opens or updates the Release PR. The PR sets the next version in
+   `.release-please-manifest.json`, adds its section to `CHANGELOG.md` and
+   rewrites `$plugin->release` in `version.php` (the line marked
+   `x-release-please-version`, a generic updater listed in `extra-files` of
+   `release-please-config.json`).
+2. Merging the Release PR creates the tag `vX.Y.Z[-rc.N]` and the GitHub
+   release.
+3. The `plugin-zip` job of the same workflow checks out that tag, runs
+   `bin/build-zip.sh` and attaches `local_middagboilerplate-<release>.zip` to
+   the release: the plugin folder with the built React entry (`dist/`) and the
+   production `vendor/`, ready for Moodle's plugin installer.
+
+`release-please-config.json` follows the release-candidate line of the
+middag-io libraries (`versioning: prerelease`, `prerelease-type: rc`): any
+`feat`, `fix`, `perf`, `refactor` or `docs` commit after `2.0.0-rc.N`, a
+docs-only push included, proposes `2.0.0-rc.N+1` and appears in the changelog;
+`chore`, `ci`, `test` and `build` commits do neither.
+
+The workflow writes with the token of a release GitHub App: the variable
+`GH_APPS_MIDDAG_CI_RELEASE_CLIENT_ID` holds its client id and the secret
+`GH_APPS_MIDDAG_CI_RELEASE_PRIVATE_KEY` its private key, and the repository
+must be granted both. Without the variable the job is skipped. A plugin
+created from the boilerplate points both names at its own App.
+
+What release-please does not change, by hand in a commit on `main` before the
+Release PR is merged:
+
+- `$plugin->version` (`YYYYMMDDXX`). Raise it whenever Moodle must run the
+  upgrade (a change under `db/`, a new capability, task, cache or string
+  file) and for every release meant to be installed over the previous one:
+  Moodle only records a new release when the version grows. A change under
+  `db/upgrade.php` carries its own bump.
+- `$plugin->maturity`: `MATURITY_RC` for a release candidate, `MATURITY_STABLE`
+  for the stable release.
+- The stable cut: release-please keeps proposing release candidates until a
+  commit on `main` carries the footer `Release-As: 2.0.0`.
+
+Build the same ZIP locally with `bin/build-zip.sh [output-dir]` (default
+`.tmp/zip/`); it prints the path of the ZIP. `SKIP_UI_BUILD=1` reuses an
+existing `dist/`, and `ALLOW_DIRTY=1` builds with uncommitted changes.
 
 ## Schema
 

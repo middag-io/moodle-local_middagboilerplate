@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Swap release-candidate versions into the render gate before installing.
 #
-# The committed floors (composer.json, ui/package.json) resolve stable
-# releases only. To gate a candidate, set any of these variables (the
-# workflow_dispatch inputs of render-gate.yml map to them):
+# The committed floors (composer.json, ui/package.json) resolve the 2.0
+# release candidates the boilerplate was proven with. To gate another
+# candidate, set any of these variables (the workflow_dispatch inputs of
+# render-gate.yml map to them):
 #
 #   UI_CONSTRAINT         Composer constraint for middag-io/ui, e.g. 1.14.0-RC1
 #   FRAMEWORK_CONSTRAINT  Composer constraint for middag-io/framework

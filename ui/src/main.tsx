@@ -6,6 +6,17 @@
  * and renders every page through @middag-io/react's ContractPage, which
  * validates the PageContract and resolves shell, layout and blocks from the
  * registries below. The id must match Bootstrap::APP_ID on the PHP side.
+ *
+ * The adapter renders the mount with the `middag-root` class, which the
+ * library's stylesheet uses to isolate the app from Moodle's unlayered theme
+ * CSS; keep it on the mount element. amd/src/inertia_app.js appends the
+ * stylesheet at the end of the page head, after the theme sheets.
+ *
+ * Portaled content (toasts, dialogs, menus) renders into `#middag-portals`,
+ * which @middag-io/react looks up once, on the first portal, and otherwise
+ * falls back to document.body, outside the isolation. The adapter does not
+ * emit that container, so this entry appends it to the body, with the
+ * `middag-root` class, before the app mounts.
  */
 import { createRoot } from "react-dom/client";
 import { createInertiaApp, usePage } from "@inertiajs/react";
@@ -27,6 +38,14 @@ import type { BasicShellProps, PageContract } from "@middag-io/react";
 import "@middag-io/react/style.css";
 
 const APP_ID = "middag-app";
+const PORTAL_ID = "middag-portals";
+
+if (!document.getElementById(PORTAL_ID)) {
+  const portals = document.createElement("div");
+  portals.id = PORTAL_ID;
+  portals.className = "middag-root";
+  document.body.appendChild(portals);
+}
 
 /**
  * BasicShell embedded in Moodle's page layout. Moodle already renders the
