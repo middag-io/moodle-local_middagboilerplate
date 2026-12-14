@@ -215,10 +215,16 @@ from the Conventional Commits merged to `main`, never by a hand-made tag.
    production `vendor/`, ready for Moodle's plugin installer.
 
 `release-please-config.json` follows the release-candidate line of the
-middag-io libraries (`versioning: prerelease`, `prerelease-type: rc`): every
-`fix:` or `feat:` after `2.0.0-rc.N` proposes `2.0.0-rc.N+1`. `feat`, `fix`,
-`perf`, `refactor` and `docs` commits appear in the changelog; `chore`, `ci`,
-`test` and `build` do not.
+middag-io libraries (`versioning: prerelease`, `prerelease-type: rc`): any
+`feat`, `fix`, `perf`, `refactor` or `docs` commit after `2.0.0-rc.N`, a
+docs-only push included, proposes `2.0.0-rc.N+1` and appears in the changelog;
+`chore`, `ci`, `test` and `build` commits do neither.
+
+The workflow writes with the token of a release GitHub App: the variable
+`GH_APPS_MIDDAG_CI_RELEASE_CLIENT_ID` holds its client id and the secret
+`GH_APPS_MIDDAG_CI_RELEASE_PRIVATE_KEY` its private key, and the repository
+must be granted both. Without the variable the job is skipped. A plugin
+created from the boilerplate points both names at its own App.
 
 What release-please does not change, by hand in a commit on `main` before the
 Release PR is merged:
