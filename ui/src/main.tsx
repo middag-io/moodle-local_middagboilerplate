@@ -6,6 +6,11 @@
  * and renders every page through @middag-io/react's ContractPage, which
  * validates the PageContract and resolves shell, layout and blocks from the
  * registries below. The id must match Bootstrap::APP_ID on the PHP side.
+ *
+ * The adapter renders the mount with the `middag-root` class, which the
+ * library's stylesheet uses to isolate the app from Moodle's unlayered theme
+ * CSS; keep it on the mount element. amd/src/inertia_app.js appends the
+ * stylesheet at the end of the page head, after the theme sheets.
  */
 import { createRoot } from "react-dom/client";
 import { createInertiaApp, usePage } from "@inertiajs/react";
