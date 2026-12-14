@@ -28,7 +28,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_middagboilerplate';
-$plugin->version   = 2026120800;
+$plugin->version   = 2026121400;
 $plugin->requires  = 2024100700;
 $plugin->maturity  = MATURITY_RC;
 $plugin->release   = '2.0.0-rc.2'; // Release-please bumps it: x-release-please-version.
