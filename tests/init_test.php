@@ -70,6 +70,10 @@ final class init_test extends \advanced_testcase {
         include($dir . '/version.php');
         $this->assertSame('local_acmewidgets', $plugin->component);
         $this->assertSame('0.1.0', $plugin->release);
+        $manifest = json_decode((string) file_get_contents($dir . '/.release-please-manifest.json'), true);
+        $this->assertSame(['.' => '0.1.0'], $manifest);
+        $config = json_decode((string) file_get_contents($dir . '/release-please-config.json'), true);
+        $this->assertSame('acme/moodle-local_acmewidgets', $config['packages']['.']['package-name']);
         $string = [];
         include($dir . '/lang/en/local_acmewidgets.php');
         $this->assertSame('Acme widgets', $string['pluginname']);

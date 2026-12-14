@@ -27,9 +27,10 @@
  *
  * It rewrites the plugin's identity across the tree (component, directory,
  * capability prefix, Composer package, display name), renames the language
- * file, starts version.php and CHANGELOG.md over, and then removes itself,
- * its test and the Composer scripts that call it. The dependencies stay: the
- * new plugin keeps using middag-io/framework, middag-io/moodle and middag-io/ui.
+ * file, starts version.php, CHANGELOG.md and the release-please manifest
+ * over, and then removes itself, its test and the Composer scripts that call
+ * it. The dependencies stay: the new plugin keeps using middag-io/framework,
+ * middag-io/moodle and middag-io/ui.
  *
  * Not a Moodle file: it runs before the plugin is installed anywhere.
  *
@@ -106,7 +107,10 @@ final class initializer {
 
         self::reset_version($dir . '/version.php');
         file_put_contents($dir . '/CHANGELOG.md', "# Changelog\n\n## 0.1.0 - Unreleased\n\n- Created from the middag-io Moodle boilerplate.\n");
-        $done[] = 'started version.php and CHANGELOG.md at 0.1.0';
+        if (is_file($dir . '/.release-please-manifest.json')) {
+            file_put_contents($dir . '/.release-please-manifest.json', "{\n  \".\": \"0.1.0\"\n}\n");
+        }
+        $done[] = 'started version.php, CHANGELOG.md and the release-please manifest at 0.1.0';
 
         self::drop_own_scripts($dir . '/composer.json', $name);
         foreach (self::OWN_FILES as $own) {
