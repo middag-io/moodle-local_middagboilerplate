@@ -111,6 +111,11 @@ final class initializer {
             file_put_contents($dir . '/.release-please-manifest.json', "{\n  \".\": \"0.1.0\"\n}\n");
         }
         $done[] = 'started version.php, CHANGELOG.md and the release-please manifest at 0.1.0';
+        if (is_file($dir . '/.github/workflows/release-please.yml')) {
+            $done[] = 'kept .github/workflows/release-please.yml: it runs only where the variable '
+                . 'GH_APPS_MIDDAG_CI_RELEASE_CLIENT_ID names a release GitHub App and the secret '
+                . 'GH_APPS_MIDDAG_CI_RELEASE_PRIVATE_KEY holds its key; rename both to your own App\'s';
+        }
 
         self::drop_own_scripts($dir . '/composer.json', $name);
         foreach (self::OWN_FILES as $own) {

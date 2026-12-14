@@ -35,8 +35,9 @@ final class init_test extends \advanced_testcase {
     public function test_a_copy_gets_the_new_identity_and_no_trace_of_the_old_one(): void {
         $dir = $this->copy_of_the_plugin();
 
-        initializer::run($dir, 'local_acmewidgets', 'Acme widgets', 'acme/moodle-local_acmewidgets');
+        $done = initializer::run($dir, 'local_acmewidgets', 'Acme widgets', 'acme/moodle-local_acmewidgets');
 
+        $this->assertNotEmpty(preg_grep('/release-please\.yml.*GH_APPS_MIDDAG_CI_RELEASE_PRIVATE_KEY/', $done));
         $this->assertFileExists($dir . '/lang/en/local_acmewidgets.php');
         $this->assertFileDoesNotExist($dir . '/lang/en/local_middagboilerplate.php');
         $this->assertFileDoesNotExist($dir . '/bin/init.php');
