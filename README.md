@@ -110,7 +110,7 @@ No private Composer auth is needed.
 | Controller | `classes/app/HomeController.php` | `#[Auth(login: true)]` and the name prefix `boilerplate_` on the class. `index` (GET `/`) returns `inertia('Page', ['contract' => PageContract])`; `flash` (POST `/flash`) leaves a flash message and answers 303; `invalid` (POST `/invalid`) fails validation, so the kernel flashes field errors and redirects back to the referer; `queue` (POST `/queue`, also `:manage`) dispatches the example command to the queue, stamped with the current user |
 | API | `ajax.php`, `classes/app/ApiController.php` | `AbstractApiController`: GET `/api/status` and POST `/api/echo` (`#[MapRequestPayload]`), JSON only |
 | Status check without vendor/ | `lib.php`, `classes/check/dependencies.php` | Without `composer install`, lib.php loads no autoloader and the status check says what to run; the site keeps working |
-| Navigation | `classes/app/NavigationRegistry.php` | Small implementation of the ui `NavigationRegistryInterface` that builds the `NavigationTree` |
+| Navigation | `classes/app/NavigationRegistry.php` | Small implementation of the ui `NavigationRegistryInterface` that builds the `NavigationTree`; route names become URLs through the ui `UrlResolverInterface`, built in `Bootstrap::navigation()` as `new MoodleUrlResolver(Kernel::routing())` |
 | Session and flash | `middag-io/moodle` | The library's session over Moodle's, with this plugin's own bag keys; the plugin ships no session class |
 | Status check | `lib.php` | `local_middagboilerplate_status_checks()` returns the library version check of `Kernel` |
 | Capabilities | `db/access.php` | `local/middagboilerplate:view` gates the page and the API; `local/middagboilerplate:manage` (write) is the example capability the queue action needs |
@@ -169,7 +169,7 @@ The workflow runs on pull requests and on pushes to `main`.
 ### Gate a release candidate
 
 The committed floors pin the current release candidates: `composer.json` for the PHP
-packages (`middag-io/framework ^2.0.0-rc.24`, `middag-io/moodle ^2.0.0-rc.22`, `middag-io/ui ^2.0.0-rc.9`)
+packages (`middag-io/framework ^2.0.0-rc.27`, `middag-io/moodle ^2.0.0-rc.25`, `middag-io/ui ^2.0.0-rc.10`)
 and `ui/package.json` for `@middag-io/react`. To gate a candidate, run the
 workflow by hand with the candidate versions as inputs:
 

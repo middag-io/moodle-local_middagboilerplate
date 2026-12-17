@@ -21,6 +21,7 @@ use InvalidArgumentException;
 use Middag\Ui\Navigation\Contract\NavigationRegistryInterface;
 use Middag\Ui\Navigation\NavigationNode;
 use Middag\Ui\Navigation\NavigationTree;
+use Middag\Ui\Routing\Contract\UrlResolverInterface;
 use Middag\Ui\Shared\Enum\Emphasis;
 use Middag\Ui\Shared\Enum\Tone;
 use Middag\Ui\Shared\ValueObject\Translatable;
@@ -31,9 +32,10 @@ use Middag\Ui\Shared\ValueObject\Translatable;
  * The OSS libraries define the registry contract but ship no implementation,
  * so a plugin without the proprietary core brings its own. Keys are
  * dot-separated: `group`, `group.section`, `group.section.item`; a node's
- * parent is its key without the last segment. Route names are resolved to URLs
- * and capability tokens are checked through the two closures the host passes,
- * which keeps this class free of host calls.
+ * parent is its key without the last segment. Route names become URLs through
+ * the ui `UrlResolverInterface` (the same seam a page author uses for an
+ * action), and capability tokens are checked through a closure the host
+ * passes, which keeps this class free of host calls.
  *
  * Every registration returns a new registry (immutable fluent API).
  *
@@ -57,11 +59,11 @@ final class NavigationRegistry implements NavigationRegistryInterface {
     private array $nodes = [];
 
     /**
-     * @param Closure(string, array<string, mixed>): string $urlFor route name and parameters to URL
+     * @param UrlResolverInterface $urls route name and parameters to a root-relative URL
      * @param Closure(string): bool $isAllowed capability token check for the current user
      */
     public function __construct(
-        private readonly Closure $urlFor,
+        private readonly UrlResolverInterface $urls,
         private readonly Closure $isAllowed,
     ) {
     }
@@ -187,7 +189,7 @@ final class NavigationRegistry implements NavigationRegistryInterface {
             key: $key,
             label: $node['label'],
             icon: $node['icon'],
-            href: $node['href'] ?? ($node['route'] === null ? null : ($this->urlFor)($node['route'], $node['params'])),
+            href: $node['href'] ?? ($node['route'] === null ? null : $this->urls->url($node['route'], $node['params'])),
             badge: $badge === null ? null : (string) $badge,
             active: $key === $activeKey,
             drilldown: $node['drilldown'],

@@ -11,9 +11,9 @@
     ],
     "require": {
         "php": "^8.3",
-        "middag-io/framework": "^2.0.0-rc.24",
-        "middag-io/moodle": "^2.0.0-rc.22",
-        "middag-io/ui": "^2.0.0-rc.9",
+        "middag-io/framework": "^2.0.0-rc.27",
+        "middag-io/moodle": "^2.0.0-rc.25",
+        "middag-io/ui": "^2.0.0-rc.10",
         "psr/container": "^2",
         "symfony/dependency-injection": "^7.4 || ^8.1",
         "symfony/event-dispatcher": "^7.4 || ^8.1",

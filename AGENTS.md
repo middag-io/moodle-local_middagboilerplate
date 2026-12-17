@@ -27,7 +27,7 @@ Docs and commits in EN (public repo).
 - `amd/` thin AMD entry the adapter calls (`local_middagboilerplate/inertia_app`); it loads the Vite build in `dist/` (gitignored).
 - `ui/` React entry (Vite); `e2e/` Playwright render gate.
 - Releases: release-please (`release-please-config.json`, `.release-please-manifest.json`, `.github/workflows/release-please.yml`) writes `CHANGELOG.md` and `$plugin->release`; `$plugin->version` and `$plugin->maturity` are raised by hand; `bin/build-zip.sh` builds the plugin ZIP the release workflow attaches (README, "Releases").
-- Version floors live in one place each: `composer.json` (PHP packages: `middag-io/framework ^2.0.0-rc.24`, `middag-io/moodle ^2.0.0-rc.22`, `middag-io/ui ^2.0.0-rc.9`, with `minimum-stability: RC` and `prefer-stable: true`) and `ui/package.json` (`@middag-io/react`, a caret range on the newest 0.x until its 2.0.0).
+- Version floors live in one place each: `composer.json` (PHP packages: `middag-io/framework ^2.0.0-rc.27`, `middag-io/moodle ^2.0.0-rc.25`, `middag-io/ui ^2.0.0-rc.10`, with `minimum-stability: RC` and `prefer-stable: true`) and `ui/package.json` (`@middag-io/react`, a caret range on the newest 0.x until its 2.0.0).
 
 ## Quality gates
 
