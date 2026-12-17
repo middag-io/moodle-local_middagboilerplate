@@ -41,6 +41,7 @@ use Middag\Moodle\Bus\MoodleFailureTransport;
 use Middag\Moodle\Cache\MoodleMucAdapter;
 use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Http\Inertia\MoodleInertiaBootstrap;
+use Middag\Moodle\Http\Routing\MoodleUrlResolver;
 use Middag\Moodle\Privacy\Contract\PrivacyRepositoryInterface;
 use Middag\Moodle\Runtime\Loader\FacadeLoader;
 use Middag\Moodle\Runtime\MoodleBootstrap;
@@ -253,7 +254,7 @@ final class Bootstrap {
      */
     public static function navigation(): NavigationRegistryInterface {
         return (new NavigationRegistry(
-            static fn (string $route, array $params): string => Kernel::routing()->generateUrl($route, $params),
+            new MoodleUrlResolver(Kernel::routing()),
             static fn (string $capability): bool => has_capability($capability, \context_system::instance()),
         ))
             ->group('boilerplate', 'Boilerplate', 'layout-dashboard')
