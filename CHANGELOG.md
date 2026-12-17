@@ -4,6 +4,13 @@ All notable changes are documented here. Versions follow [Semantic Versioning](h
 from 2.0.0-rc.3 on, this file is maintained by [release-please](https://github.com/googleapis/release-please)
 from Conventional Commits.
 
+## [2.0.0-rc.4](https://github.com/middag-io/moodle-local_middagboilerplate/compare/v2.0.0-rc.3...v2.0.0-rc.4) (2026-12-17)
+
+
+### Refactoring
+
+* **navigation:** resolve route URLs through UrlResolverInterface ([e43e408](https://github.com/middag-io/moodle-local_middagboilerplate/commit/e43e408ca25df92283214f2b1599b75dd055a7b7))
+
 ## [2.0.0-rc.3](https://github.com/middag-io/moodle-local_middagboilerplate/compare/v2.0.0-rc.2...v2.0.0-rc.3) (2026-12-14)
 
 

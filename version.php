@@ -31,5 +31,5 @@ $plugin->component = 'local_middagboilerplate';
 $plugin->version   = 2026121400;
 $plugin->requires  = 2024100700;
 $plugin->maturity  = MATURITY_RC;
-$plugin->release   = '2.0.0-rc.3'; // Release-please bumps it: x-release-please-version.
+$plugin->release   = '2.0.0-rc.4'; // Release-please bumps it: x-release-please-version.
 $plugin->supported = [405, 503];
